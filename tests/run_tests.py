@@ -63,6 +63,8 @@ class ScraperTests(unittest.TestCase):
         self.assertEqual(p["tables"][0]["headers"], ["Author", "Quotes"])
         self.assertEqual(p["images"][0]["alt"], "Site logo")
         self.assertTrue(any(l["url"].endswith("/page/2/") for l in p["links"]))
+        self.assertIn(f"[Next]({BASE}/page/2/)", p["text_with_links"])
+        self.assertNotIn("[Next]", p["text"])
 
     def test_items_and_pagination(self):
         cfg = ScrapeConfig(BASE + "/", max_depth=5, allow_private=True, delay=0.5,

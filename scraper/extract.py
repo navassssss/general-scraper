@@ -86,11 +86,22 @@ def detect_blockers(html: str, soup: BeautifulSoup) -> tuple[str | None, list[st
     return None, notes
 
 
-def main_text(soup: BeautifulSoup) -> str:
-    """Best-effort main reading text of the page."""
+def main_text(soup: BeautifulSoup, link_base: str | None = None) -> str:
+    """Best-effort main reading text of the page.
+
+    With link_base, each link in the text is written as [link text](absolute URL).
+    """
     for tag in soup(NOISE_TAGS):
         tag.decompose()
     container = soup.find("main") or soup.find("article") or soup.find(attrs={"role": "main"}) or soup.body or soup
+    if link_base is not None:
+        for a in container.find_all("a", href=True):
+            href = urldefrag(urljoin(link_base, a["href"]))[0]
+            label = _clean(a.get_text(" ")).replace("[", "(").replace("]", ")")
+            if not label or not href.startswith(("http://", "https://")):
+                continue
+            href = href.replace(" ", "%20").replace("(", "%28").replace(")", "%29")
+            a.replace_with(f"[{label}]({href}) ")
     # Put line breaks around block-level elements, keep inline text (spans, links) together.
     for el in container.find_all(BLOCK_TAGS):
         el.insert_before("\n")
@@ -185,5 +196,6 @@ def extract(html: str, url: str, fields: list[str] | None = None,
 
     # main_text removes noise tags, so it runs last.
     result["text"] = main_text(soup)
+    result["text_with_links"] = main_text(BeautifulSoup(html, "lxml"), link_base=url)
     result["word_count"] = len(result["text"].split())
     return result

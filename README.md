@@ -48,6 +48,14 @@ Then open http://127.0.0.1:5000 in your browser. Fill in the URL, press **Scrape
 and use the **JSON** or **CSV** links to download. "Custom extraction" holds the
 selector options described below.
 
+Under each page, **Main text** shows the page's text with its links. Click a link to
+scrape that page right there, with the same extraction settings. The small arrow next
+to a link opens the original page instead. **All links on this page** lists every link
+the same way.
+
+In the JSON, `text` is the plain main text and `text_with_links` has each link written
+as `[link text](URL)`.
+
 The web page only listens on your own computer. To change its limits:
 `SCRAPER_UI_MAX_PAGES` (default 100), `SCRAPER_UI_MAX_DEPTH` (default 3), `PORT` (default 5000).
 

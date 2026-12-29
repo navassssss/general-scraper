@@ -28,6 +28,10 @@
   th, td { border-bottom: 1px solid var(--line); text-align:left; padding: 6px 8px; vertical-align: top; }
   .page h3 { margin: 0 0 4px; font-size: 16px; }
   .muted { color: var(--muted); font-size: 13px; }
+  .maintext { white-space: pre-wrap; max-height: 420px; overflow:auto; background: var(--bg); padding: 10px; border-radius: 6px; font-size: 14px; }
+  a.scrape-link { text-decoration: underline; }
+  a.ext { text-decoration: none; font-size: 12px; margin: 0 4px 0 2px; color: var(--muted); }
+  ul.links { max-height: 320px; overflow:auto; font-size: 13px; padding-left: 18px; }
   pre { white-space: pre-wrap; max-height: 220px; overflow:auto; background: var(--bg); padding: 10px; border-radius: 6px; font-size: 13px; }
 </style>
 </head>
@@ -99,7 +103,18 @@
     {% elif p.get('fields') %}
       <table>{% for name, vals in p.fields.items() %}<tr><th>{{ name }}</th><td>{{ vals[:20]|join(' | ') }}</td></tr>{% endfor %}</table>
     {% endif %}
-    <details><summary>Main text</summary><pre>{{ p.text[:4000] }}</pre></details>
+    {% if p.get('notes') %}<p class="muted">{{ p.notes|join('; ') }}</p>{% endif %}
+    <details {% if result.pages|length <= 3 %}open{% endif %}><summary>Main text</summary>
+      <div class="maintext">{{ (p.get('text_with_links') or p.text)[:8000]|linkify(run_id) }}</div>
+      <p class="muted">Click a link to scrape that page here. &#8599; opens the original page.</p>
+    </details>
+    {% if p.links %}
+    <details><summary>All links on this page ({{ p.links|length }})</summary>
+      <ul class="links">
+      {% for l in p.links[:300] %}<li>{{ ('[' ~ (l.text or l.url)|replace('[','(')|replace(']',')') ~ '](' ~ l.url ~ ')')|linkify(run_id) }}</li>{% endfor %}
+      </ul>
+    </details>
+    {% endif %}
   </div>
   {% endfor %}
   {% endif %}

@@ -10,14 +10,18 @@ import uuid
 from collections import OrderedDict
 
 import hmac
+import re
+from urllib.parse import urlencode
 
 from flask import Flask, Response, abort, render_template, request
+from markupsafe import Markup, escape
 
 from scraper import Scraper, ScrapeConfig, to_csv, to_json
 
 app = Flask(__name__)
 RESULTS: "OrderedDict[str, dict]" = OrderedDict()   # last few runs, kept in memory
 MAX_KEPT = 10
+LINK_RE = re.compile(r"\[([^\]\n]+)\]\((https?://[^)\s]+)\)")
 # Limits for the web form, so one click can't start a huge crawl.
 UI_MAX_PAGES = int(os.environ.get("SCRAPER_UI_MAX_PAGES", "100"))
 UI_MAX_DEPTH = int(os.environ.get("SCRAPER_UI_MAX_DEPTH", "3"))
@@ -43,49 +47,80 @@ def require_password():
                     headers={"WWW-Authenticate": 'Basic realm="General Scraper"'})
 
 
-def _int(name, default, lo, hi):
+def _int(form, name, default, lo, hi):
     try:
-        return max(lo, min(hi, int(request.form.get(name, default))))
-    except ValueError:
+        return max(lo, min(hi, int(form.get(name, default))))
+    except (TypeError, ValueError):
         return default
+
+
+SETTINGS: "OrderedDict[str, dict]" = OrderedDict()   # the form used for each kept run
+
+
+@app.template_filter("linkify")
+def linkify(text, run_id):
+    """Turn [label](url) in the main text into links that scrape that page here."""
+    out, pos = [], 0
+    for m in LINK_RE.finditer(text or ""):
+        out.append(escape(text[pos:m.start()]))
+        label, url = m.group(1), m.group(2)
+        here = "/?" + urlencode({"scrape": url, "from": run_id or ""})
+        out.append(Markup('<a class="scrape-link" href="{}" title="Scrape this page">{}</a>'
+                          '<a class="ext" href="{}" target="_blank" rel="noopener noreferrer" '
+                          'title="Open the original page">&#8599;</a>').format(here, label, url))
+        pos = m.end()
+    out.append(escape((text or "")[pos:]))
+    return Markup("").join(out)
+
+
+def run_scrape(form):
+    url = (form.get("url") or "").strip()
+    if url and not url.startswith(("http://", "https://")):
+        url = "https://" + url
+    if not url:
+        return None, None, "Enter a URL."
+    fields = [line.strip() for line in (form.get("fields") or "").splitlines() if line.strip()]
+    try:
+        delay = max(0.5, float(form.get("delay") or 1.0))
+    except ValueError:
+        delay = 1.0
+    cfg = ScrapeConfig(
+        start_url=url,
+        max_depth=_int(form, "depth", 0, 0, UI_MAX_DEPTH),
+        max_pages=_int(form, "max_pages", 10, 1, UI_MAX_PAGES),
+        delay=delay,
+        same_domain=not form.get("any_domain"),
+        follow_selector=(form.get("follow") or "").strip() or None,
+        url_contains=(form.get("url_contains") or "").strip() or None,
+        item_selector=(form.get("item") or "").strip() or None,
+        fields=fields,
+        contact=(form.get("contact") or "").strip() or None,
+        allow_private=ALLOW_PRIVATE,
+    )
+    log = []
+    result = Scraper(cfg, log=log.append).run()
+    result["log"] = log
+    run_id = uuid.uuid4().hex[:12]
+    RESULTS[run_id] = result
+    SETTINGS[run_id] = dict(form)
+    while len(RESULTS) > MAX_KEPT:
+        old_id, _ = RESULTS.popitem(last=False)
+        SETTINGS.pop(old_id, None)
+    return result, run_id, None
 
 
 @app.route("/", methods=["GET", "POST"])
 def index():
-    form = request.form if request.method == "POST" else {}
-    result, run_id, error = None, None, None
+    result, run_id, error, form = None, None, None, {}
     if request.method == "POST":
-        url = (form.get("url") or "").strip()
-        if not url.startswith(("http://", "https://")):
-            url = "https://" + url if url else ""
-        if not url:
-            error = "Enter a URL."
-        else:
-            fields = [line.strip() for line in (form.get("fields") or "").splitlines() if line.strip()]
-            try:
-                delay = max(0.5, float(form.get("delay") or 1.0))
-            except ValueError:
-                delay = 1.0
-            cfg = ScrapeConfig(
-                start_url=url,
-                max_depth=_int("depth", 0, 0, UI_MAX_DEPTH),
-                max_pages=_int("max_pages", 10, 1, UI_MAX_PAGES),
-                delay=delay,
-                same_domain=not form.get("any_domain"),
-                follow_selector=(form.get("follow") or "").strip() or None,
-                url_contains=(form.get("url_contains") or "").strip() or None,
-                item_selector=(form.get("item") or "").strip() or None,
-                fields=fields,
-                contact=(form.get("contact") or "").strip() or None,
-                allow_private=ALLOW_PRIVATE,
-            )
-            log = []
-            result = Scraper(cfg, log=log.append).run()
-            result["log"] = log
-            run_id = uuid.uuid4().hex[:12]
-            RESULTS[run_id] = result
-            while len(RESULTS) > MAX_KEPT:
-                RESULTS.popitem(last=False)
+        form = request.form.to_dict()
+        result, run_id, error = run_scrape(form)
+    elif request.args.get("scrape"):
+        # A link clicked in the results: scrape just that page, with the earlier
+        # run's extraction settings (selectors, delay) but no further crawling.
+        form = dict(SETTINGS.get(request.args.get("from", ""), {}))
+        form.update({"url": request.args["scrape"], "depth": "0", "max_pages": "1"})
+        result, run_id, error = run_scrape(form)
     return render_template("index.html", form=form, result=result, run_id=run_id, error=error,
                            ui_max_pages=UI_MAX_PAGES, ui_max_depth=UI_MAX_DEPTH)
 
