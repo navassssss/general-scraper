@@ -72,6 +72,19 @@ class ScraperTests(unittest.TestCase):
         self.assertTrue(any(l["url"].endswith("/page/2/") for l in p["links"]))
         self.assertIn(f"[Next]({BASE}/page/2/)", p["text_with_links"])
         self.assertNotIn("[Next]", p["text"])
+        self.assertEqual(p["blocks"][0], {"type": "heading", "level": 1, "text": "Quotes, page 1"})
+        self.assertIn("habits work", p["text"])  # neighbouring links stay apart
+
+    def test_blocks_keep_order_numbers_and_breaks(self):
+        from scraper.extract import extract
+        html = ('<html><body><article><h2>Chapters</h2><p>Hi<br>there, <a href="/x">you</a>.</p>'
+                '<ol><li>One</li><li>Two</li></ol><p>Pages: <a href="/1">1</a><a href="/2">2</a></p>'
+                '</article></body></html>')
+        r = extract(html, "http://site.test/")
+        self.assertEqual([b["type"] for b in r["blocks"]], ["heading", "paragraph", "item", "item", "paragraph"])
+        self.assertEqual(r["blocks"][1]["text"], "Hi\nthere, [you](http://site.test/x).")
+        self.assertEqual(r["blocks"][3]["text"], "2. Two")
+        self.assertIn("Pages: 1 2", r["text"])
 
     def test_items_and_pagination(self):
         cfg = ScrapeConfig(BASE + "/", max_depth=5, allow_private=True, delay=0.5,

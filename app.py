@@ -64,13 +64,55 @@ def linkify(text, run_id):
     for m in LINK_RE.finditer(text or ""):
         out.append(escape(text[pos:m.start()]))
         label, url = m.group(1), m.group(2)
-        here = "/?" + urlencode({"scrape": url, "from": run_id or ""})
+        here = scrape_url(url, run_id)
         out.append(Markup('<a class="scrape-link" href="{}" title="Scrape this page">{}</a>'
                           '<a class="ext" href="{}" target="_blank" rel="noopener noreferrer" '
                           'title="Open the original page">&#8599;</a>').format(here, label, url))
         pos = m.end()
     out.append(escape((text or "")[pos:]))
     return Markup("").join(out)
+
+
+@app.template_filter("reader")
+def reader(blocks, run_id):
+    """Render content blocks as readable HTML: headings, paragraphs, lists, quotes."""
+    out, in_list = [], False
+    for b in blocks or []:
+        kind = b.get("type")
+        if kind == "item" and not in_list:
+            out.append(Markup('<ul class="r-list">'))
+            in_list = True
+        elif kind != "item" and in_list:
+            out.append(Markup("</ul>"))
+            in_list = False
+        body = linkify(b.get("text", ""), run_id)
+        if kind == "heading":
+            level = min(max(int(b.get("level", 2)), 1), 6)
+            out.append(Markup('<div class="r-h r-h{}" role="heading" aria-level="{}">{}</div>').format(level, level + 2, body))
+        elif kind == "item":
+            numbered = bool(re.match(r"\d+[.)] ", b.get("text", "")))
+            out.append(Markup('<li{}>{}</li>').format(Markup(' class="num"') if numbered else "", body))
+        elif kind == "quote":
+            out.append(Markup("<blockquote>{}</blockquote>").format(body))
+        elif kind == "code":
+            out.append(Markup("<pre>{}</pre>").format(body))
+        else:
+            out.append(Markup("<p>{}</p>").format(body))
+    if in_list:
+        out.append(Markup("</ul>"))
+    return Markup("").join(out)
+
+
+@app.template_filter("scrape_url")
+def scrape_url(url, run_id):
+    """Address that scrapes this URL here, with the given run's settings."""
+    return "/?" + urlencode({"scrape": url, "from": run_id or ""})
+
+
+@app.template_filter("host")
+def host(url):
+    from urllib.parse import urlparse
+    return urlparse(url or "").netloc
 
 
 def run_scrape(form):

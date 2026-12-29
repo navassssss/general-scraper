@@ -86,30 +86,91 @@ def detect_blockers(html: str, soup: BeautifulSoup) -> tuple[str | None, list[st
     return None, notes
 
 
+def _container(soup: BeautifulSoup):
+    """The part of the page that holds its main content."""
+    main = soup.find("main") or soup.find(attrs={"role": "main"})
+    if main:
+        return main
+    articles = soup.find_all("article")
+    if len(articles) == 1:
+        return articles[0]
+    return soup.body or soup
+
+
+def _inline_links(container, link_base: str) -> None:
+    """Replace each link with "[label](absolute url)" so it survives get_text()."""
+    for a in container.find_all("a", href=True):
+        href = urldefrag(urljoin(link_base, a["href"]))[0]
+        label = _clean(a.get_text(" ")).replace("[", "(").replace("]", ")")
+        if not label:
+            img = a.find("img", alt=True)
+            label = _clean(img["alt"]) if img else ""
+        if not label or not href.startswith(("http://", "https://")):
+            continue
+        href = href.replace(" ", "%20").replace("(", "%28").replace(")", "%29")
+        a.replace_with(f" [{label}]({href}) ")
+
+
+HEADINGS = {"h1": 1, "h2": 2, "h3": 3, "h4": 4, "h5": 5, "h6": 6}
+_MARK = re.compile("\x01([a-z0-9]+)\x02")
+
+
+def _blocks(soup: BeautifulSoup, link_base: str | None) -> list[dict]:
+    """Main content as ordered blocks: headings, paragraphs, list items, quotes."""
+    for tag in soup(NOISE_TAGS):
+        tag.decompose()
+    container = _container(soup)
+    if link_base is not None:
+        _inline_links(container, link_base)
+    else:  # keep link texts apart, so "1 2 3" doesn't become "123"
+        for a in container.find_all("a"):
+            a.insert_before(" ")
+            a.insert_after(" ")
+    for br in container.find_all("br"):
+        br.replace_with("\x03")      # line break inside a paragraph
+    # Number the items of ordered lists, as the page shows them.
+    for ol in container.find_all("ol"):
+        start = int(ol.get("start", 1)) if str(ol.get("start", "1")).isdigit() else 1
+        for i, li in enumerate(ol.find_all("li", recursive=False)):
+            li.insert(0, f"{start + i}. ")
+    # Mark where each block starts, so every line knows what kind of block it is.
+    for el in container.find_all([t for t in BLOCK_TAGS if t != "br"]):
+        el.insert_before(f"\n\x01{el.name}\x02")
+        el.insert_after("\n")
+    for el in container.find_all(["td", "th", "button", "label"]):
+        el.insert_after(" ")
+    blocks = []
+    for line in container.get_text().split("\n"):
+        marks = _MARK.findall(line)
+        text = _clean(_MARK.sub("", line))
+        text = re.sub(r" ([,.;:!?%])(?=\s|$)", r"\1", text)          # no space before punctuation
+        text = re.sub(r"\s*\x03\s*", "\n", text).strip("\n ")       # kept line breaks
+        if not text:
+            continue
+        tag = marks[-1] if marks else "p"
+        if tag in HEADINGS:
+            blocks.append({"type": "heading", "level": HEADINGS[tag], "text": text})
+        elif tag == "li":
+            blocks.append({"type": "item", "text": text})
+        elif tag == "blockquote":
+            blocks.append({"type": "quote", "text": text})
+        elif tag == "pre":
+            blocks.append({"type": "code", "text": text})
+        else:
+            blocks.append({"type": "paragraph", "text": text})
+    return blocks
+
+
 def main_text(soup: BeautifulSoup, link_base: str | None = None) -> str:
-    """Best-effort main reading text of the page.
+    """Best-effort main reading text of the page, one block per line.
 
     With link_base, each link in the text is written as [link text](absolute URL).
     """
-    for tag in soup(NOISE_TAGS):
-        tag.decompose()
-    container = soup.find("main") or soup.find("article") or soup.find(attrs={"role": "main"}) or soup.body or soup
-    if link_base is not None:
-        for a in container.find_all("a", href=True):
-            href = urldefrag(urljoin(link_base, a["href"]))[0]
-            label = _clean(a.get_text(" ")).replace("[", "(").replace("]", ")")
-            if not label or not href.startswith(("http://", "https://")):
-                continue
-            href = href.replace(" ", "%20").replace("(", "%28").replace(")", "%29")
-            a.replace_with(f"[{label}]({href}) ")
-    # Put line breaks around block-level elements, keep inline text (spans, links) together.
-    for el in container.find_all(BLOCK_TAGS):
-        el.insert_before("\n")
-        el.insert_after("\n")
-    for el in container.find_all(["td", "th", "a", "button", "label"]):
-        el.insert_after(" ")
-    lines = [_clean(line) for line in container.get_text().split("\n")]
-    return "\n".join(line for line in lines if line)
+    return "\n".join(b["text"] for b in _blocks(soup, link_base))
+
+
+def content_blocks(html: str, link_base: str) -> list[dict]:
+    return _blocks(BeautifulSoup(html, "lxml"), link_base)
 
 
 def tables(soup: BeautifulSoup, limit: int = 20) -> list[dict]:
@@ -196,6 +257,7 @@ def extract(html: str, url: str, fields: list[str] | None = None,
 
     # main_text removes noise tags, so it runs last.
     result["text"] = main_text(soup)
-    result["text_with_links"] = main_text(BeautifulSoup(html, "lxml"), link_base=url)
+    result["blocks"] = content_blocks(html, url)
+    result["text_with_links"] = "\n".join(b["text"] for b in result["blocks"])
     result["word_count"] = len(result["text"].split())
     return result

@@ -2,122 +2,376 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>General Scraper</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f6f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">
+<title>{% if result and result.pages %}{{ result.pages[0].title or 'Results' }} · {% endif %}General Scraper</title>
 <style>
-  :root { --bg:#f7f7f5; --card:#fff; --text:#1d1d1b; --muted:#6b6b66; --line:#e3e2dc; --accent:#3a5bd9; --warn:#a15c00; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#161615; --card:#1f1f1d; --text:#ecebe6; --muted:#a3a29b; --line:#33322e; --accent:#8aa2ff; --warn:#e0a650; } }
+  :root {
+    --bg:#f6f6f3; --card:#ffffff; --soft:#f0efeb; --text:#1c1c1a; --muted:#6c6b65; --line:#e4e3dd;
+    --accent:#3457d5; --accent-text:#ffffff;
+    --ok:#1f7a4d; --ok-soft:#e3f3ea; --warn:#9a5b00; --warn-soft:#fbf0dc; --bad:#b3261e; --bad-soft:#fbe6e4;
+    --radius:14px; --shadow:0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#121211; --card:#1c1c1a; --soft:#252522; --text:#ecebe6; --muted:#a19f97; --line:#2f2e2a;
+      --accent:#8ea4ff; --accent-text:#10132a;
+      --ok:#6fd3a0; --ok-soft:#173226; --warn:#f0b65a; --warn-soft:#3a2c14; --bad:#ff8a80; --bad-soft:#3d1d1b;
+      --shadow:none;
+    }
+  }
   * { box-sizing: border-box; }
-  body { margin:0; font:15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--text); }
-  main { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
-  h1 { font-size: 22px; margin: 0 0 4px; }
-  p.sub { color: var(--muted); margin: 0 0 20px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
-  label { display:block; font-weight:600; margin: 10px 0 4px; font-size: 13px; }
-  .hint { color: var(--muted); font-weight: 400; }
-  input[type=text], input[type=number], textarea { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--text); font: inherit; }
-  textarea { min-height: 70px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
-  .row { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-  details summary { cursor:pointer; margin-top: 12px; color: var(--accent); }
-  button { margin-top: 14px; padding: 9px 18px; border:0; border-radius: 6px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
-  .err { color: var(--warn); }
-  .stats { display:flex; gap: 24px; flex-wrap: wrap; }
-  .stats div b { display:block; font-size: 22px; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin:0; font:16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
   a { color: var(--accent); }
-  table { border-collapse: collapse; width: 100%; font-size: 13px; }
-  th, td { border-bottom: 1px solid var(--line); text-align:left; padding: 6px 8px; vertical-align: top; }
-  .page h3 { margin: 0 0 4px; font-size: 16px; }
-  .muted { color: var(--muted); font-size: 13px; }
-  .maintext { white-space: pre-wrap; max-height: 420px; overflow:auto; background: var(--bg); padding: 10px; border-radius: 6px; font-size: 14px; }
-  a.scrape-link { text-decoration: underline; }
-  a.ext { text-decoration: none; font-size: 12px; margin: 0 4px 0 2px; color: var(--muted); }
-  ul.links { max-height: 320px; overflow:auto; font-size: 13px; padding-left: 18px; }
-  pre { white-space: pre-wrap; max-height: 220px; overflow:auto; background: var(--bg); padding: 10px; border-radius: 6px; font-size: 13px; }
+  code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--soft); padding: 1px 5px; border-radius: 5px; }
+
+  .bar { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line);
+         padding: max(10px, env(safe-area-inset-top)) 16px 10px; }
+  .bar-in { max-width: 1040px; margin: 0 auto; display:flex; align-items:center; gap:10px; }
+  .logo { width:30px; height:30px; border-radius:9px; background:var(--accent); color:var(--accent-text); display:grid; place-items:center; font-weight:700; flex:none; }
+  .bar h1 { font-size:17px; margin:0; font-weight:650; }
+  .bar .tag { margin-left:auto; font-size:12px; color:var(--muted); white-space:nowrap; }
+
+  main { max-width: 1040px; margin: 0 auto; padding: 18px 16px calc(48px + env(safe-area-inset-bottom)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; margin-bottom: 16px; }
+
+  .search { display:flex; gap:10px; }
+  .search input { flex:1; min-width:0; font-size:17px; padding: 13px 14px; }
+  input[type=text], input[type=search], input[type=number], textarea {
+    width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--text); font: inherit; font-size:16px; }
+  input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+  textarea { min-height: 84px; font: 14px/1.5 ui-monospace, Menlo, monospace; resize: vertical; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; border:0; border-radius:10px; padding: 0 22px; min-height:48px;
+         background: var(--accent); color: var(--accent-text); font: 600 16px system-ui, sans-serif; cursor:pointer; text-decoration:none; white-space:nowrap; }
+  .btn:disabled { opacity:.6; cursor: progress; }
+  .btn.ghost { background: var(--soft); color: var(--text); min-height: 40px; padding: 0 14px; font-size: 14px; border: 1px solid var(--line); }
+  .opts { display:grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
+  label { display:block; font-size:13px; font-weight:600; margin: 0 0 5px; color: var(--muted); }
+  .hint { font-weight: 400; }
+  details.adv { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+  details.adv > summary { cursor:pointer; font-weight:600; color: var(--accent); list-style: none; }
+  details.adv > summary::-webkit-details-marker { display:none; }
+  details.adv > summary::before { content:"▸ "; }
+  details.adv[open] > summary::before { content:"▾ "; }
+  .adv-grid { display:grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; margin-top: 12px; }
+  .adv-grid .wide { grid-column: 1 / -1; }
+  .check { display:flex; align-items:center; gap:8px; font-weight:500; color: var(--text); font-size:15px; margin:0; }
+  .check input { width:20px; height:20px; }
+  .err { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--bad-soft); color: var(--bad); }
+  .examples { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
+  .examples a { margin-right: 10px; }
+
+  .summary { display:flex; flex-wrap:wrap; align-items:center; gap: 12px 26px; }
+  .stat b { display:block; font-size:26px; line-height:1.1; }
+  .stat span { font-size:13px; color: var(--muted); }
+  .summary .dl { margin-left:auto; display:flex; gap:8px; }
+  .skipped { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .skipped summary { cursor:pointer; font-weight:600; }
+  .skip-row { display:flex; gap:10px; align-items:flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
+  .skipped summary + .skip-row { border-top: 0; }
+  .skip-url { word-break: break-all; font-size: 14px; color: var(--muted); }
+  .badge { display:inline-block; font-size:12px; font-weight:600; padding: 2px 8px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); flex:none; }
+  .badge.bad { background: var(--bad-soft); color: var(--bad); }
+  .badge.ok { background: var(--ok-soft); color: var(--ok); }
+
+  .page h2 { font-size: 19px; margin: 0 0 4px; line-height: 1.3; }
+  .page .url { font-size: 14px; word-break: break-all; }
+  .page .url a { color: var(--muted); }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin: 10px 0 0; }
+  .chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--soft); color: var(--muted); }
+  .desc { margin: 10px 0 0; color: var(--muted); }
+  .note { margin: 10px 0 0; font-size: 13px; display:flex; gap:8px; align-items:baseline; }
+
+  .tabs { display:flex; gap: 2px; margin: 14px -18px 0; padding: 0 18px; border-bottom: 1px solid var(--line); overflow-x:auto; scrollbar-width:none; }
+  .tabs::-webkit-scrollbar { display:none; }
+  .tab { flex:none; border:0; background:none; color: var(--muted); font: 600 14px system-ui, sans-serif; padding: 11px 12px; cursor:pointer; border-bottom: 2px solid transparent; margin-bottom:-1px; }
+  .tab[aria-selected=true] { color: var(--text); border-bottom-color: var(--accent); }
+  .tab .n { font-weight: 500; color: var(--muted); margin-left: 4px; font-size: 12px; }
+  .panel { padding-top: 14px; }
+  .panel[hidden] { display:none; }
+  .toolbar { display:flex; gap:8px; align-items:center; margin-bottom: 10px; }
+  .toolbar input { flex:1; min-width: 0; padding: 9px 12px; font-size: 16px; }
+  .help { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+
+  .reader { max-width: 70ch; font: 17px/1.75 Georgia, "Iowan Old Style", "Noto Serif", "Noto Serif Malayalam", serif; overflow-wrap: anywhere; }
+  .reader p { margin: 0 0 1em; white-space: pre-line; }
+  .reader .r-h { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 700; line-height: 1.3; margin: 1.4em 0 .5em; }
+  .reader .r-h:first-child { margin-top: .2em; }
+  .reader .r-h1 { font-size: 1.5em; } .reader .r-h2 { font-size: 1.3em; } .reader .r-h3 { font-size: 1.15em; }
+  .reader .r-h4, .reader .r-h5, .reader .r-h6 { font-size: 1em; }
+  .reader ul.r-list { margin: 0 0 1em; padding-left: 1.3em; }
+  .reader ul.r-list li { margin: .25em 0; white-space: pre-line; }
+  .reader ul.r-list li.num { list-style: none; margin-left: -1.3em; }
+  .reader blockquote { margin: 0 0 1em; padding: .2em 0 .2em 1em; border-left: 3px solid var(--line); color: var(--muted); font-style: italic; }
+  .reader pre { white-space: pre-wrap; background: var(--soft); padding: 12px; border-radius: 8px; font: 14px/1.5 ui-monospace, Menlo, monospace; }
+  .reader a.scrape-link { color: var(--accent); }
+  .text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 62vh; overflow-y:auto; background: var(--soft); padding: 14px; border-radius: 10px; font-size: 15px; line-height: 1.7; }
+  a.scrape-link { text-decoration: underline; text-underline-offset: 2px; }
+  a.ext { text-decoration:none; color: var(--muted); font-size: 13px; padding: 2px 5px; margin-right: 2px; border-radius: 5px; }
+  a.ext:hover { background: var(--line); }
+
+  .linklist { list-style:none; margin:0; padding:0; max-height: 62vh; overflow:auto; }
+  .linklist li { padding: 10px 2px; border-top: 1px solid var(--line); display:flex; gap: 8px; align-items: center; }
+  .linklist li:first-child { border-top: 0; }
+  .linklist li[hidden] { display:none; }
+  .linklist .ln { flex:none; min-width: 2.2em; text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .linklist .lt { flex:1; min-width:0; }
+  .linklist .lu { display:block; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+
+  .imgs { display:grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+  .imgs a { display:block; text-decoration:none; color: var(--muted); font-size: 12px; min-width:0; }
+  .imgs img { width:100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: var(--soft); display:block; }
+  .imgs span { display:block; margin-top: 4px; overflow:hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .tablewrap { overflow-x:auto; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 14px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align:left; padding: 9px 11px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--soft); font-weight: 600; white-space: nowrap; }
+  tbody tr:last-child td, table > tr:last-child td { border-bottom: 0; }
+  td a { overflow-wrap: anywhere; }
+
+  .loading { position: fixed; inset: 0; display:none; place-items:center; background: rgba(0,0,0,.25); z-index: 50; padding: 20px; }
+  .loading.on { display:grid; }
+  .loading .box { background: var(--card); border:1px solid var(--line); border-radius: var(--radius); padding: 22px 26px; text-align:center; max-width: 340px; }
+  .spinner { width:34px; height:34px; border-radius:50%; border:3px solid var(--line); border-top-color: var(--accent); margin: 0 auto 12px; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 9px 16px; border-radius: 999px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events:none; }
+  .toast.on { opacity: 1; }
+  .empty { text-align:center; color: var(--muted); padding: 26px 10px; margin:0; }
+
+  @media (max-width: 640px) {
+    body { font-size: 15px; }
+    main { padding: 12px 10px calc(40px + env(safe-area-inset-bottom)); }
+    .card { padding: 14px; border-radius: 12px; margin-bottom: 12px; }
+    .tabs { margin: 12px -14px 0; padding: 0 10px; }
+    .search { flex-direction: column; }
+    .search .btn { width: 100%; }
+    .opts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .opts label { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .adv-grid { grid-template-columns: 1fr; }
+    .bar .tag { display:none; }
+    .summary { gap: 10px 22px; }
+    .summary .dl { margin-left: 0; width: 100%; }
+    .summary .dl .btn { flex: 1; }
+    .page h2 { font-size: 17px; }
+    .reader { font-size: 16px; line-height: 1.7; }
+    .imgs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    table.items thead { display:none; }
+    table.items, table.items tbody, table.items tr, table.items td { display:block; width:100%; }
+    table.items tr { border-bottom: 1px solid var(--line); padding: 8px 0; }
+    table.items tr:last-child { border-bottom: 0; }
+    table.items td { border:0; padding: 3px 12px; }
+    table.items td::before { content: attr(data-label); display:block; font-size: 12px; font-weight: 600; color: var(--muted); }
+  }
 </style>
 </head>
 <body>
-<main>
+<header class="bar"><div class="bar-in">
+  <div class="logo" aria-hidden="true">S</div>
   <h1>General Scraper</h1>
-  <p class="sub">Point it at a public page. It follows each site's robots.txt, waits between requests, and skips sign-in pages, paywalls and bot checks.</p>
+  <span class="tag">Follows robots.txt · skips sign-in pages and CAPTCHAs</span>
+</div></header>
 
-  <form method="post" class="card">
-    <label for="url">Start URL</label>
-    <input type="text" id="url" name="url" placeholder="https://quotes.toscrape.com/" value="{{ form.get('url','') }}" required>
-
-    <div class="row">
-      <div><label for="depth">Link depth <span class="hint">(0–{{ ui_max_depth }})</span></label>
-        <input type="number" id="depth" name="depth" min="0" max="{{ ui_max_depth }}" value="{{ form.get('depth', 0) }}"></div>
-      <div><label for="max_pages">Max pages <span class="hint">(1–{{ ui_max_pages }})</span></label>
-        <input type="number" id="max_pages" name="max_pages" min="1" max="{{ ui_max_pages }}" value="{{ form.get('max_pages', 10) }}"></div>
-      <div><label for="delay">Delay, seconds <span class="hint">(min 0.5)</span></label>
-        <input type="number" id="delay" name="delay" step="0.5" min="0.5" value="{{ form.get('delay', 1) }}"></div>
+<main>
+  <form method="post" action="/" class="card" id="scrape-form">
+    <div class="search">
+      <input type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false"
+             id="url" name="url" placeholder="Paste a page address" value="{{ form.get('url','') }}" required aria-label="Page address">
+      <button class="btn" type="submit" id="go">Scrape</button>
     </div>
 
-    <details {% if form.get('item') or form.get('fields') or form.get('follow') %}open{% endif %}>
-      <summary>Custom extraction (optional)</summary>
-      <label for="item">Repeat for each element <span class="hint">CSS, e.g. <code>div.quote</code> or <code>article.product_pod</code></span></label>
-      <input type="text" id="item" name="item" value="{{ form.get('item','') }}">
-      <label for="fields">Fields, one per line <span class="hint"><code>name=css</code> or <code>name=css@attr</code></span></label>
-      <textarea id="fields" name="fields" placeholder="quote=span.text&#10;author=small.author&#10;link=a@href">{{ form.get('fields','') }}</textarea>
-      <label for="follow">Only follow links matching <span class="hint">CSS, e.g. <code>li.next a</code> for next-page links</span></label>
-      <input type="text" id="follow" name="follow" value="{{ form.get('follow','') }}">
-      <label for="url_contains">Only follow URLs containing</label>
-      <input type="text" id="url_contains" name="url_contains" value="{{ form.get('url_contains','') }}">
-      <label for="contact">Your contact for the user agent <span class="hint">(optional, helps site owners reach you)</span></label>
-      <input type="text" id="contact" name="contact" value="{{ form.get('contact','') }}">
-      <label><input type="checkbox" name="any_domain" {% if form.get('any_domain') %}checked{% endif %}> Also follow links to other sites</label>
-    </details>
+    <div class="opts">
+      <div><label for="depth">Link depth</label>
+        <input type="number" inputmode="numeric" id="depth" name="depth" min="0" max="{{ ui_max_depth }}" value="{{ form.get('depth', 0) }}"></div>
+      <div><label for="max_pages">Max pages</label>
+        <input type="number" inputmode="numeric" id="max_pages" name="max_pages" min="1" max="{{ ui_max_pages }}" value="{{ form.get('max_pages', 10) }}"></div>
+      <div><label for="delay">Delay (sec)</label>
+        <input type="number" inputmode="decimal" id="delay" name="delay" step="0.5" min="0.5" value="{{ form.get('delay', 1) }}"></div>
+    </div>
 
-    <button type="submit">Scrape</button>
+    <details class="adv" {% if form.get('item') or form.get('fields') or form.get('follow') or form.get('url_contains') %}open{% endif %}>
+      <summary>Pick exactly what to collect</summary>
+      <div class="adv-grid">
+        <div class="wide"><label for="item">Repeat for each element <span class="hint">CSS, e.g. <code>div.quote</code></span></label>
+          <input type="text" id="item" name="item" autocapitalize="off" spellcheck="false" value="{{ form.get('item','') }}"></div>
+        <div class="wide"><label for="fields">Fields, one per line <span class="hint"><code>name=css</code> or <code>name=css@attr</code></span></label>
+          <textarea id="fields" name="fields" autocapitalize="off" spellcheck="false" placeholder="quote=span.text&#10;author=small.author&#10;link=a@href">{{ form.get('fields','') }}</textarea></div>
+        <div><label for="follow">Only follow links matching <span class="hint">e.g. <code>li.next a</code></span></label>
+          <input type="text" id="follow" name="follow" autocapitalize="off" spellcheck="false" value="{{ form.get('follow','') }}"></div>
+        <div><label for="url_contains">Only follow addresses containing</label>
+          <input type="text" id="url_contains" name="url_contains" autocapitalize="off" spellcheck="false" value="{{ form.get('url_contains','') }}"></div>
+        <div class="wide"><label for="contact">Your contact for site owners <span class="hint">(optional)</span></label>
+          <input type="text" id="contact" name="contact" autocapitalize="off" value="{{ form.get('contact','') }}"></div>
+        <div class="wide"><label class="check"><input type="checkbox" name="any_domain" {% if form.get('any_domain') %}checked{% endif %}> Also follow links to other sites</label></div>
+      </div>
+    </details>
     {% if error %}<p class="err">{{ error }}</p>{% endif %}
+    {% if not result %}
+    <p class="examples">Try: <a href="#" data-example="https://quotes.toscrape.com/">quotes.toscrape.com</a> <a href="#" data-example="https://books.toscrape.com/">books.toscrape.com</a></p>
+    {% endif %}
   </form>
 
   {% if result %}
-  <div class="card">
-    <div class="stats">
-      <div><b>{{ result.page_count }}</b>pages scraped</div>
-      <div><b>{{ result.skipped|length }}</b>skipped</div>
-      {% if result.item_count is not none %}<div><b>{{ result.item_count }}</b>items</div>{% endif %}
+  <section class="card">
+    <div class="summary">
+      <div class="stat"><b>{{ result.page_count }}</b><span>{{ 'page' if result.page_count == 1 else 'pages' }} scraped</span></div>
+      {% if result.item_count is not none %}<div class="stat"><b>{{ result.item_count }}</b><span>items</span></div>{% endif %}
+      <div class="stat"><b>{{ result.skipped|length }}</b><span>skipped</span></div>
+      <div class="dl">
+        <a class="btn ghost" href="/download/{{ run_id }}.json">⤓ JSON</a>
+        <a class="btn ghost" href="/download/{{ run_id }}.csv">⤓ CSV</a>
+      </div>
     </div>
-    <p>Download: <a href="/download/{{ run_id }}.json">JSON</a> · <a href="/download/{{ run_id }}.csv">CSV</a></p>
     {% if result.skipped %}
-      <details {% if result.page_count == 0 %}open{% endif %}><summary>Skipped pages</summary>
-        <table><tr><th>URL</th><th>Why</th></tr>
-        {% for s in result.skipped %}<tr><td>{{ s.url }}</td><td>{{ s.skipped or s.error }}</td></tr>{% endfor %}
-        </table>
-      </details>
+    <details class="skipped" {% if result.page_count == 0 %}open{% endif %}>
+      <summary>Why {{ result.skipped|length }} {{ 'page was' if result.skipped|length == 1 else 'pages were' }} skipped</summary>
+      {% for s in result.skipped %}
+        <div class="skip-row">
+          <span class="badge {% if s.error %}bad{% endif %}">{{ 'Error' if s.error else 'Skipped' }}</span>
+          <div style="min-width:0"><div>{{ s.skipped or s.error }}</div><div class="skip-url">{{ s.url }}</div></div>
+        </div>
+      {% endfor %}
+    </details>
     {% endif %}
-  </div>
+  </section>
 
   {% for p in result.pages %}
-  <div class="card page">
-    <h3>{{ p.title or '(no title)' }}</h3>
-    <div class="muted"><a href="{{ p.url }}" rel="noopener noreferrer" target="_blank">{{ p.url }}</a> · depth {{ p.depth }} · {{ p.word_count }} words · {{ p.links|length }} links · {{ p.images|length }} images · {{ p.tables|length }} tables</div>
-    {% if p.description %}<p>{{ p.description }}</p>{% endif %}
-    {% if p.get('items') %}
+  {% set pid = 'p' ~ loop.index %}
+  {% set has_items = p.get('items') %}
+  {% set has_fields = p.get('fields') %}
+  <article class="card page">
+    <h2>{{ p.title or '(no title)' }}</h2>
+    <div class="url"><a href="{{ p.url }}" rel="noopener noreferrer" target="_blank">{{ p.url }} ↗</a></div>
+    <div class="chips">
+      <span class="chip">{{ p.word_count }} words</span>
+      {% if p.depth %}<span class="chip">depth {{ p.depth }}</span>{% endif %}
+      {% if p.language %}<span class="chip">{{ p.language }}</span>{% endif %}
+    </div>
+    {% if p.description %}<p class="desc">{{ p.description }}</p>{% endif %}
+    {% for n in p.get('notes', []) %}<p class="note"><span class="badge">Note</span><span>{{ n }}</span></p>{% endfor %}
+
+    <div class="tabs" role="tablist">
+      {% if has_items %}<button class="tab" type="button" role="tab" aria-selected="true" data-tab="{{ pid }}-items">Items<span class="n">{{ p['items']|length }}</span></button>{% endif %}
+      {% if has_fields %}<button class="tab" type="button" role="tab" aria-selected="{{ 'false' if has_items else 'true' }}" data-tab="{{ pid }}-fields">Fields</button>{% endif %}
+      <button class="tab" type="button" role="tab" aria-selected="{{ 'false' if has_items or has_fields else 'true' }}" data-tab="{{ pid }}-text">Text</button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="{{ pid }}-links">Links<span class="n">{{ p.links|length }}</span></button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="{{ pid }}-images">Images<span class="n">{{ p.images|length }}</span></button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="{{ pid }}-tables">Tables<span class="n">{{ p.tables|length }}</span></button>
+      {% if p.headings %}<button class="tab" type="button" role="tab" aria-selected="false" data-tab="{{ pid }}-headings">Headings<span class="n">{{ p.headings|length }}</span></button>{% endif %}
+    </div>
+
+    {% if has_items %}
+    <div class="panel" id="{{ pid }}-items">
       {% set cols = p['items'][0].keys()|list %}
-      <table><tr>{% for c in cols %}<th>{{ c }}</th>{% endfor %}</tr>
-      {% for it in p['items'][:50] %}<tr>{% for c in cols %}<td>{{ it[c] }}</td>{% endfor %}</tr>{% endfor %}
-      </table>
-      {% if p['items']|length > 50 %}<p class="muted">Showing 50 of {{ p['items']|length }}. The download has all of them.</p>{% endif %}
-    {% elif p.get('fields') %}
-      <table>{% for name, vals in p.fields.items() %}<tr><th>{{ name }}</th><td>{{ vals[:20]|join(' | ') }}</td></tr>{% endfor %}</table>
+      <div class="tablewrap"><table class="items">
+        <thead><tr>{% for c in cols %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for it in p['items'][:100] %}<tr>{% for c in cols %}{% set v = it[c] %}<td data-label="{{ c }}">{% if v is string and v.startswith('http') %}<a class="scrape-link" href="{{ v|scrape_url(run_id) }}">{{ v }}</a>{% elif v is iterable and v is not string %}{{ v|join(', ') }}{% else %}{{ v if v is not none else '' }}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+      </table></div>
+      {% if p['items']|length > 100 %}<p class="help">Showing 100 of {{ p['items']|length }}. The downloads have all of them.</p>{% endif %}
+    </div>
     {% endif %}
-    {% if p.get('notes') %}<p class="muted">{{ p.notes|join('; ') }}</p>{% endif %}
-    <details {% if result.pages|length <= 3 %}open{% endif %}><summary>Main text</summary>
-      <div class="maintext">{{ (p.get('text_with_links') or p.text)[:8000]|linkify(run_id) }}</div>
-      <p class="muted">Click a link to scrape that page here. &#8599; opens the original page.</p>
-    </details>
-    {% if p.links %}
-    <details><summary>All links on this page ({{ p.links|length }})</summary>
-      <ul class="links">
-      {% for l in p.links[:300] %}<li>{{ ('[' ~ (l.text or l.url)|replace('[','(')|replace(']',')') ~ '](' ~ l.url ~ ')')|linkify(run_id) }}</li>{% endfor %}
+
+    {% if has_fields %}
+    <div class="panel" id="{{ pid }}-fields" {% if has_items %}hidden{% endif %}>
+      <div class="tablewrap"><table>{% for name, vals in p.fields.items() %}<tr><th>{{ name }}</th><td>{% if vals %}{{ vals[:30]|join(' · ') }}{% else %}<span style="color:var(--muted)">nothing matched</span>{% endif %}</td></tr>{% endfor %}</table></div>
+    </div>
+    {% endif %}
+
+    <div class="panel" id="{{ pid }}-text" {% if has_items or has_fields %}hidden{% endif %}>
+      <div class="toolbar"><button class="btn ghost" type="button" data-copy="{{ pid }}-plain">Copy text</button></div>
+      <div class="reader">{% if p.get('blocks') %}{{ p.blocks[:600]|reader(run_id) }}{% else %}<p>{{ p.text }}</p>{% endif %}</div>
+      {% if p.get('blocks') and p.blocks|length > 600 %}<p class="help">Showing the first 600 blocks. The downloads have the whole text.</p>{% endif %}
+      <textarea id="{{ pid }}-plain" hidden>{{ p.text }}</textarea>
+      <p class="help">Tap a link to scrape that page here. ↗ opens the original page.</p>
+    </div>
+
+    <div class="panel" id="{{ pid }}-links" hidden>
+      {% if p.links %}
+      <div class="toolbar"><input type="search" placeholder="Filter links" data-filter="{{ pid }}-linklist" aria-label="Filter links"></div>
+      <ul class="linklist" id="{{ pid }}-linklist">
+        {% for l in p.links[:500] %}
+        <li><span class="ln">{{ loop.index }}</span><div class="lt"><a class="scrape-link" href="{{ l.url|scrape_url(run_id) }}">{{ l.text or l.url }}</a><span class="lu">{{ l.url }}</span></div>
+            <a class="ext" href="{{ l.url }}" target="_blank" rel="noopener noreferrer" title="Open the original page">↗</a></li>
+        {% endfor %}
       </ul>
-    </details>
+      <p class="help">In the order they appear on the page. Tap a link to scrape that page here.</p>
+      {% else %}<p class="empty">No links on this page.</p>{% endif %}
+    </div>
+
+    <div class="panel" id="{{ pid }}-images" hidden>
+      {% if p.images %}
+      <div class="imgs">
+        {% for im in p.images[:60] %}
+        <a href="{{ im.url }}" target="_blank" rel="noopener noreferrer"><img loading="lazy" referrerpolicy="no-referrer" src="{{ im.url }}" alt="{{ im.alt }}"><span>{{ im.alt or im.url.rsplit('/',1)[-1] }}</span></a>
+        {% endfor %}
+      </div>
+      {% if p.images|length > 60 %}<p class="help">Showing 60 of {{ p.images|length }}. The JSON download has all of them.</p>{% endif %}
+      {% else %}<p class="empty">No images on this page.</p>{% endif %}
+    </div>
+
+    <div class="panel" id="{{ pid }}-tables" hidden>
+      {% for t in p.tables %}
+      <div class="tablewrap"><table>
+        {% if t.headers %}<thead><tr>{% for h in t.headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>{% endif %}
+        <tbody>{% for row in t.rows[:200] %}<tr>{% for c in row %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+      </table></div>
+      {% else %}<p class="empty">No tables on this page.</p>{% endfor %}
+    </div>
+
+    {% if p.headings %}
+    <div class="panel" id="{{ pid }}-headings" hidden>
+      <ul class="linklist">{% for h in p.headings %}<li style="padding-left: {{ (h.level - 1) * 16 }}px"><span class="badge ok">H{{ h.level }}</span> {{ h.text }}</li>{% endfor %}</ul>
+    </div>
     {% endif %}
-  </div>
+  </article>
   {% endfor %}
   {% endif %}
 </main>
+
+<div class="loading" id="loading" role="status" aria-live="polite"><div class="box">
+  <div class="spinner"></div>
+  <div><b>Scraping…</b></div>
+  <div style="font-size:14px;color:var(--muted)">It waits between requests to be polite, so this can take a little while.</div>
+</div></div>
+<div class="toast" id="toast">Copied</div>
+
+<script>
+  document.querySelectorAll('.page').forEach(function (card) {
+    card.querySelectorAll('.tab').forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        card.querySelectorAll('.tab').forEach(function (t) { t.setAttribute('aria-selected', t === tab ? 'true' : 'false'); });
+        card.querySelectorAll('.panel').forEach(function (p) { p.hidden = p.id !== tab.dataset.tab; });
+      });
+    });
+  });
+  var loading = document.getElementById('loading');
+  function busy() { loading.classList.add('on'); var b = document.getElementById('go'); if (b) b.disabled = true; }
+  document.getElementById('scrape-form').addEventListener('submit', busy);
+  document.querySelectorAll('a.scrape-link').forEach(function (a) { a.addEventListener('click', function (e) { if (!e.metaKey && !e.ctrlKey) busy(); }); });
+  window.addEventListener('pageshow', function () { loading.classList.remove('on'); var b = document.getElementById('go'); if (b) b.disabled = false; });
+  document.querySelectorAll('[data-example]').forEach(function (a) {
+    a.addEventListener('click', function (e) { e.preventDefault(); var u = document.getElementById('url'); u.value = a.dataset.example; u.focus(); });
+  });
+  var toast = document.getElementById('toast');
+  document.querySelectorAll('[data-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var text = document.getElementById(b.dataset.copy).value;
+      if (!navigator.clipboard) return;
+      navigator.clipboard.writeText(text).then(function () {
+        toast.classList.add('on'); setTimeout(function () { toast.classList.remove('on'); }, 1400);
+      });
+    });
+  });
+  document.querySelectorAll('[data-filter]').forEach(function (inp) {
+    inp.addEventListener('input', function () {
+      var q = inp.value.toLowerCase();
+      document.getElementById(inp.dataset.filter).querySelectorAll('li').forEach(function (li) {
+        li.hidden = !!q && li.textContent.toLowerCase().indexOf(q) === -1;
+      });
+    });
+  });
+</script>
 </body>
 </html>
