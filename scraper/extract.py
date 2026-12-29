@@ -13,13 +13,20 @@ NOISE_TAGS = ["script", "style", "noscript", "template", "svg", "iframe",
 BLOCK_TAGS = ["p", "div", "section", "article", "li", "ul", "ol", "tr", "table", "br",
               "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "dd", "dt", "figcaption"]
 
-# Markers of a bot check or CAPTCHA. The scraper stops at these pages; it never
-# tries to solve or get around them.
-BOT_CHECK_MARKERS = [
-    "g-recaptcha", "h-captcha", "hcaptcha.com", "cf-challenge", "cf_chl_",
-    "challenges.cloudflare.com", "turnstile", "verify you are human",
-    "are you a robot", "px-captcha", "datadome",
+# Signs that the whole page is a bot check (a "Just a moment..." or "verify you are
+# human" page). The scraper stops at these pages; it never tries to solve or get
+# around them.
+CHALLENGE_MARKERS = [
+    "cf-challenge", "cf_chl_", "/cdn-cgi/challenge-platform", "verify you are human",
+    "are you a robot", "checking your browser", "px-captcha", "captcha-delivery.com",
+    "please enable js and disable any ad blocker", "attention required! | cloudflare",
 ]
+# A CAPTCHA widget, often just on a contact or comment form inside a normal page.
+WIDGET_MARKERS = ["g-recaptcha", "h-captcha", "hcaptcha.com", "cf-turnstile",
+                  "challenges.cloudflare.com/turnstile"]
+# Below this many words, a page with a challenge marker or a password box is
+# treated as the check or the sign-in page itself, not a page that merely holds one.
+THIN_PAGE_WORDS = 150
 
 
 def parse_field_spec(spec: str) -> tuple[str, str, str | None]:
@@ -53,15 +60,30 @@ def _value(el, attr, base_url):
     return val
 
 
-def detect_blockers(html: str, soup: BeautifulSoup) -> str | None:
-    """Return a reason if the page is a sign-in wall or a bot check."""
+def _visible_words(soup: BeautifulSoup) -> int:
+    body = soup.body or soup
+    texts = [t for t in body.find_all(string=True)
+             if t.parent.name not in ("script", "style", "noscript", "template")]
+    return len(" ".join(texts).split())
+
+
+def detect_blockers(html: str, soup: BeautifulSoup) -> tuple[str | None, list[str]]:
+    """Return (reason to skip or None, notes about the page)."""
     lowered = html.lower()
-    for marker in BOT_CHECK_MARKERS:
-        if marker in lowered:
-            return "bot check or CAPTCHA"
+    words = _visible_words(soup)
+    title = _clean(soup.title.get_text()).lower() if soup.title else ""
+    notes = []
+    challenge = any(m in lowered for m in CHALLENGE_MARKERS) or title.startswith("just a moment")
+    widget = any(m in lowered for m in WIDGET_MARKERS)
+    if (challenge or widget) and words < THIN_PAGE_WORDS:
+        return "bot check or CAPTCHA", notes
+    if challenge or widget:
+        notes.append("page contains a CAPTCHA widget (not filled in)")
     if soup.find("input", attrs={"type": "password"}):
-        return "sign-in page"
-    return None
+        if words < THIN_PAGE_WORDS:
+            return "sign-in page", notes
+        notes.append("page contains a sign-in form (not used)")
+    return None, notes
 
 
 def main_text(soup: BeautifulSoup) -> str:
@@ -100,7 +122,9 @@ def extract(html: str, url: str, fields: list[str] | None = None,
     soup = BeautifulSoup(html, "lxml")
     result: dict = {"url": url}
 
-    blocked = detect_blockers(html, soup)
+    blocked, notes = detect_blockers(html, soup)
+    if notes:
+        result["notes"] = notes
     if blocked:
         result["skipped"] = blocked
         result["title"] = _clean(soup.title.get_text()) if soup.title else ""

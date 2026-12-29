@@ -95,6 +95,13 @@ class ScraperTests(unittest.TestCase):
         fetched = [path for _, path, _ in REQUESTS]
         self.assertNotIn("/private/secret.html", fetched)
 
+    def test_full_page_with_captcha_widget_is_kept(self):
+        r = Scraper(ScrapeConfig(BASE + "/article.html", allow_private=True), log=quiet).run()
+        self.assertEqual(r["page_count"], 1)
+        p = r["pages"][0]
+        self.assertGreater(p["word_count"], 300)
+        self.assertEqual(len(p["notes"]), 2)
+
     def test_rate_limit_and_user_agent(self):
         cfg = ScrapeConfig(BASE + "/", max_depth=5, allow_private=True, delay=0.5,
                            follow_selector="li.next a", contact="https://example.com/contact")
