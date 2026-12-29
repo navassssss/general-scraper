@@ -1,0 +1,315 @@
+{
+  "start_url": "http://127.0.0.1:8765/",
+  "started_at": "2026-12-29T17:18:49Z",
+  "finished_at": "2026-12-29T17:18:51Z",
+  "user_agent": "GeneralScraper/1.0.0 (+polite personal scraper; respects robots.txt)",
+  "settings": {
+    "max_depth": 5,
+    "max_pages": 20,
+    "delay": 1.0,
+    "same_domain": true,
+    "follow_selector": "li.next a",
+    "url_contains": null,
+    "fields": [
+      "quote=span.text",
+      "author=small.author",
+      "tags=div.tags a.tag"
+    ],
+    "item_selector": "div.quote"
+  },
+  "page_count": 3,
+  "item_count": 9,
+  "pages": [
+    {
+      "url": "http://127.0.0.1:8765/",
+      "title": "Test Quotes - page 1",
+      "description": "Local test copy shaped like a quotes listing, page 1.",
+      "language": "en",
+      "headings": [
+        {
+          "level": 1,
+          "text": "Quotes, page 1"
+        }
+      ],
+      "links": [
+        {
+          "url": "http://127.0.0.1:8765/",
+          "text": "Home"
+        },
+        {
+          "url": "http://127.0.0.1:8765/login.html",
+          "text": "Login"
+        },
+        {
+          "url": "http://127.0.0.1:8765/private/secret.html",
+          "text": "Private"
+        },
+        {
+          "url": "http://127.0.0.1:8765/check.html",
+          "text": "Check"
+        },
+        {
+          "url": "http://127.0.0.1:8765/tag/habits/",
+          "text": "habits"
+        },
+        {
+          "url": "http://127.0.0.1:8765/tag/work/",
+          "text": "work"
+        },
+        {
+          "url": "http://127.0.0.1:8765/tag/manners/",
+          "text": "manners"
+        },
+        {
+          "url": "http://127.0.0.1:8765/tag/craft/",
+          "text": "craft"
+        },
+        {
+          "url": "http://127.0.0.1:8765/page/2/",
+          "text": "Next"
+        }
+      ],
+      "images": [
+        {
+          "url": "http://127.0.0.1:8765/img/logo.png",
+          "alt": "Site logo"
+        }
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Author",
+            "Quotes"
+          ],
+          "rows": [
+            [
+              "Ada Example",
+              "1"
+            ],
+            [
+              "Bo Sample",
+              "1"
+            ]
+          ]
+        }
+      ],
+      "items": [
+        {
+          "quote": "“Small steps every day add up, part 1.”",
+          "author": "Ada Example",
+          "tags": [
+            "habits",
+            "work"
+          ]
+        },
+        {
+          "quote": "“Read the rules before you crawl, part 1.”",
+          "author": "Bo Sample",
+          "tags": "manners"
+        },
+        {
+          "quote": "“Measure twice, cut once, part 1.”",
+          "author": "Cy Placeholder",
+          "tags": "craft"
+        }
+      ],
+      "text": "Quotes, page 1\n“Small steps every day add up, part 1.” by Ada Example\nhabits work\n“Read the rules before you crawl, part 1.” by Bo Sample\nmanners\n“Measure twice, cut once, part 1.” by Cy Placeholder\ncraft\nAuthor Quotes\nAda Example 1\nBo Sample 1\nNext",
+      "word_count": 47,
+      "status": 200,
+      "depth": 0
+    },
+    {
+      "url": "http://127.0.0.1:8765/page/2/",
+      "title": "Test Quotes - page 2",
+      "description": "Local test copy shaped like a quotes listing, page 2.",
+      "language": "en",
+      "headings": [
+        {
+          "level": 1,
+          "text": "Quotes, page 2"
+        }
+      ],
+      "links": [
+        {
+          "url": "http://127.0.0.1:8765/",
+          "text": "Home"
+        },
+        {
+          "url": "http://127.0.0.1:8765/login.html",
+          "text": "Login"
+        },
+        {
+          "url": "http://127.0.0.1:8765/private/secret.html",
+          "text": "Private"
+        },
+        {
+          "url": "http://127.0.0.1:8765/check.html",
+          "text": "Check"
+        },
+        {
+          "url": "http://127.0.0.1:8765/tag/habits/",
+          "text": "habits"
+        },
+        {
+          "url": "http://127.0.0.1:8765/tag/work/",
+          "text": "work"
+        },
+        {
+          "url": "http://127.0.0.1:8765/tag/manners/",
+          "text": "manners"
+        },
+        {
+          "url": "http://127.0.0.1:8765/tag/craft/",
+          "text": "craft"
+        },
+        {
+          "url": "http://127.0.0.1:8765/page/3/",
+          "text": "Next"
+        }
+      ],
+      "images": [
+        {
+          "url": "http://127.0.0.1:8765/img/logo.png",
+          "alt": "Site logo"
+        }
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Author",
+            "Quotes"
+          ],
+          "rows": [
+            [
+              "Ada Example",
+              "1"
+            ],
+            [
+              "Bo Sample",
+              "1"
+            ]
+          ]
+        }
+      ],
+      "items": [
+        {
+          "quote": "“Small steps every day add up, part 2.”",
+          "author": "Ada Example",
+          "tags": [
+            "habits",
+            "work"
+          ]
+        },
+        {
+          "quote": "“Read the rules before you crawl, part 2.”",
+          "author": "Bo Sample",
+          "tags": "manners"
+        },
+        {
+          "quote": "“Measure twice, cut once, part 2.”",
+          "author": "Cy Placeholder",
+          "tags": "craft"
+        }
+      ],
+      "text": "Quotes, page 2\n“Small steps every day add up, part 2.” by Ada Example\nhabits work\n“Read the rules before you crawl, part 2.” by Bo Sample\nmanners\n“Measure twice, cut once, part 2.” by Cy Placeholder\ncraft\nAuthor Quotes\nAda Example 1\nBo Sample 1\nNext",
+      "word_count": 47,
+      "status": 200,
+      "depth": 1
+    },
+    {
+      "url": "http://127.0.0.1:8765/page/3/",
+      "title": "Test Quotes - page 3",
+      "description": "Local test copy shaped like a quotes listing, page 3.",
+      "language": "en",
+      "headings": [
+        {
+          "level": 1,
+          "text": "Quotes, page 3"
+        }
+      ],
+      "links": [
+        {
+          "url": "http://127.0.0.1:8765/",
+          "text": "Home"
+        },
+        {
+          "url": "http://127.0.0.1:8765/login.html",
+          "text": "Login"
+        },
+        {
+          "url": "http://127.0.0.1:8765/private/secret.html",
+          "text": "Private"
+        },
+        {
+          "url": "http://127.0.0.1:8765/check.html",
+          "text": "Check"
+        },
+        {
+          "url": "http://127.0.0.1:8765/tag/habits/",
+          "text": "habits"
+        },
+        {
+          "url": "http://127.0.0.1:8765/tag/work/",
+          "text": "work"
+        },
+        {
+          "url": "http://127.0.0.1:8765/tag/manners/",
+          "text": "manners"
+        },
+        {
+          "url": "http://127.0.0.1:8765/tag/craft/",
+          "text": "craft"
+        }
+      ],
+      "images": [
+        {
+          "url": "http://127.0.0.1:8765/img/logo.png",
+          "alt": "Site logo"
+        }
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Author",
+            "Quotes"
+          ],
+          "rows": [
+            [
+              "Ada Example",
+              "1"
+            ],
+            [
+              "Bo Sample",
+              "1"
+            ]
+          ]
+        }
+      ],
+      "items": [
+        {
+          "quote": "“Small steps every day add up, part 3.”",
+          "author": "Ada Example",
+          "tags": [
+            "habits",
+            "work"
+          ]
+        },
+        {
+          "quote": "“Read the rules before you crawl, part 3.”",
+          "author": "Bo Sample",
+          "tags": "manners"
+        },
+        {
+          "quote": "“Measure twice, cut once, part 3.”",
+          "author": "Cy Placeholder",
+          "tags": "craft"
+        }
+      ],
+      "text": "Quotes, page 3\n“Small steps every day add up, part 3.” by Ada Example\nhabits work\n“Read the rules before you crawl, part 3.” by Bo Sample\nmanners\n“Measure twice, cut once, part 3.” by Cy Placeholder\ncraft\nAuthor Quotes\nAda Example 1\nBo Sample 1",
+      "word_count": 46,
+      "status": 200,
+      "depth": 2
+    }
+  ],
+  "skipped": []
+}

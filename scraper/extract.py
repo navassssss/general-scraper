@@ -1,0 +1,165 @@
+"""Turn one HTML page into structured data."""
+from __future__ import annotations
+
+import re
+from urllib.parse import urljoin, urldefrag
+
+from bs4 import BeautifulSoup
+
+# Tags that never hold the page's main reading text.
+NOISE_TAGS = ["script", "style", "noscript", "template", "svg", "iframe",
+              "nav", "header", "footer", "aside", "form"]
+
+BLOCK_TAGS = ["p", "div", "section", "article", "li", "ul", "ol", "tr", "table", "br",
+              "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "dd", "dt", "figcaption"]
+
+# Markers of a bot check or CAPTCHA. The scraper stops at these pages; it never
+# tries to solve or get around them.
+BOT_CHECK_MARKERS = [
+    "g-recaptcha", "h-captcha", "hcaptcha.com", "cf-challenge", "cf_chl_",
+    "challenges.cloudflare.com", "turnstile", "verify you are human",
+    "are you a robot", "px-captcha", "datadome",
+]
+
+
+def parse_field_spec(spec: str) -> tuple[str, str, str | None]:
+    """Parse "name=css selector@attr" into (name, selector, attr).
+
+    The "@attr" part is optional; without it the element's text is taken.
+    A spec with no "name=" uses the selector itself as the name.
+    """
+    name, sep, rest = spec.partition("=")
+    if not sep:
+        name, rest = spec, spec
+    attr = None
+    if "@" in rest:
+        rest, attr = rest.rsplit("@", 1)
+        attr = attr.strip() or None
+    return name.strip(), rest.strip(), attr
+
+
+def _clean(text: str) -> str:
+    return re.sub(r"\s+", " ", text or "").strip()
+
+
+def _value(el, attr, base_url):
+    if attr is None:
+        return _clean(el.get_text(" "))
+    val = el.get(attr)
+    if isinstance(val, list):
+        val = " ".join(val)
+    if val and attr in ("href", "src", "action", "data-src"):
+        val = urljoin(base_url, val)
+    return val
+
+
+def detect_blockers(html: str, soup: BeautifulSoup) -> str | None:
+    """Return a reason if the page is a sign-in wall or a bot check."""
+    lowered = html.lower()
+    for marker in BOT_CHECK_MARKERS:
+        if marker in lowered:
+            return "bot check or CAPTCHA"
+    if soup.find("input", attrs={"type": "password"}):
+        return "sign-in page"
+    return None
+
+
+def main_text(soup: BeautifulSoup) -> str:
+    """Best-effort main reading text of the page."""
+    for tag in soup(NOISE_TAGS):
+        tag.decompose()
+    container = soup.find("main") or soup.find("article") or soup.find(attrs={"role": "main"}) or soup.body or soup
+    # Put line breaks around block-level elements, keep inline text (spans, links) together.
+    for el in container.find_all(BLOCK_TAGS):
+        el.insert_before("\n")
+        el.insert_after("\n")
+    for el in container.find_all(["td", "th", "a", "button", "label"]):
+        el.insert_after(" ")
+    lines = [_clean(line) for line in container.get_text().split("\n")]
+    return "\n".join(line for line in lines if line)
+
+
+def tables(soup: BeautifulSoup, limit: int = 20) -> list[dict]:
+    out = []
+    for table in soup.find_all("table")[:limit]:
+        rows = []
+        for tr in table.find_all("tr"):
+            cells = [_clean(c.get_text(" ")) for c in tr.find_all(["th", "td"])]
+            if any(cells):
+                rows.append(cells)
+        if not rows:
+            continue
+        headers = rows[0] if table.find("th") else None
+        out.append({"headers": headers, "rows": rows[1:] if headers else rows})
+    return out
+
+
+def extract(html: str, url: str, fields: list[str] | None = None,
+            item_selector: str | None = None) -> dict:
+    """Extract title, text, links, images, tables and any custom fields."""
+    soup = BeautifulSoup(html, "lxml")
+    result: dict = {"url": url}
+
+    blocked = detect_blockers(html, soup)
+    if blocked:
+        result["skipped"] = blocked
+        result["title"] = _clean(soup.title.get_text()) if soup.title else ""
+        return result
+
+    result["title"] = _clean(soup.title.get_text()) if soup.title else ""
+    desc = soup.find("meta", attrs={"name": "description"}) or soup.find("meta", attrs={"property": "og:description"})
+    result["description"] = _clean(desc.get("content", "")) if desc else ""
+    lang = soup.html.get("lang") if soup.html else None
+    result["language"] = lang or ""
+    result["headings"] = [
+        {"level": int(h.name[1]), "text": _clean(h.get_text(" "))}
+        for h in soup.find_all(["h1", "h2", "h3"]) if _clean(h.get_text(" "))
+    ]
+
+    links, seen = [], set()
+    for a in soup.find_all("a", href=True):
+        href = urldefrag(urljoin(url, a["href"]))[0]
+        if not href.startswith(("http://", "https://")) or href in seen:
+            continue
+        seen.add(href)
+        links.append({"url": href, "text": _clean(a.get_text(" "))})
+    result["links"] = links
+
+    images, seen = [], set()
+    for img in soup.find_all("img"):
+        src = img.get("src") or img.get("data-src")
+        if not src:
+            continue
+        src = urljoin(url, src)
+        if src in seen:
+            continue
+        seen.add(src)
+        images.append({"url": src, "alt": _clean(img.get("alt", ""))})
+    result["images"] = images
+
+    result["tables"] = tables(soup)
+
+    specs = [parse_field_spec(f) for f in (fields or []) if f.strip()]
+    if item_selector:
+        items = []
+        for node in soup.select(item_selector):
+            row = {}
+            for name, sel, attr in specs:
+                els = node.select(sel) if sel and sel != "." else [node]
+                vals = [_value(el, attr, url) for el in els]
+                # one match -> plain value, several -> list, none -> None
+                row[name] = vals[0] if len(vals) == 1 else (vals or None)
+            if not specs:
+                row["text"] = _clean(node.get_text(" "))
+            items.append(row)
+        result["items"] = items
+    elif specs:
+        result["fields"] = {
+            name: [_value(el, attr, url) for el in soup.select(sel)]
+            for name, sel, attr in specs
+        }
+
+    # main_text removes noise tags, so it runs last.
+    result["text"] = main_text(soup)
+    result["word_count"] = len(result["text"].split())
+    return result

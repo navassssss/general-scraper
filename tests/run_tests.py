@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Offline tests: serve tests/site on localhost and scrape it.
+
+Run from the project folder:  python tests/run_tests.py
+"""
+from __future__ import annotations
+
+import functools
+import os
+import sys
+import threading
+import time
+import unittest
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+
+from scraper import Scraper, ScrapeConfig, to_csv  # noqa: E402
+
+REQUESTS: list[tuple[float, str, str]] = []
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        REQUESTS.append((time.monotonic(), self.path, self.headers.get("User-Agent", "")))
+        if self.path.startswith("/slow-down"):
+            self.send_response(429)
+            self.end_headers()
+            return
+        if self.path.startswith("/members"):
+            self.send_response(401)
+            self.end_headers()
+            return
+        super().do_GET()
+
+
+def serve():
+    handler = functools.partial(Handler, directory=os.path.join(HERE, "site"))
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, f"http://127.0.0.1:{srv.server_address[1]}"
+
+
+SRV, BASE = serve()
+quiet = lambda *_: None  # noqa: E731
+
+
+class ScraperTests(unittest.TestCase):
+    def setUp(self):
+        REQUESTS.clear()
+
+    def test_single_page_extraction(self):
+        r = Scraper(ScrapeConfig(BASE + "/", allow_private=True), log=quiet).run()
+        p = r["pages"][0]
+        self.assertEqual(p["title"], "Test Quotes - page 1")
+        self.assertIn("Small steps", p["text"])
+        self.assertNotIn("Footer text", p["text"])
+        self.assertNotIn("var x", p["text"])
+        self.assertEqual(p["tables"][0]["headers"], ["Author", "Quotes"])
+        self.assertEqual(p["images"][0]["alt"], "Site logo")
+        self.assertTrue(any(l["url"].endswith("/page/2/") for l in p["links"]))
+
+    def test_items_and_pagination(self):
+        cfg = ScrapeConfig(BASE + "/", max_depth=5, allow_private=True, delay=0.5,
+                           item_selector="div.quote",
+                           fields=["quote=span.text", "author=small.author", "tags=div.tags"],
+                           follow_selector="li.next a")
+        r = Scraper(cfg, log=quiet).run()
+        self.assertEqual(r["page_count"], 3)
+        self.assertEqual(r["item_count"], 9)
+        self.assertEqual(r["pages"][2]["items"][1]["author"], "Bo Sample")
+        csv_text = to_csv(r)
+        self.assertTrue(csv_text.startswith("page_url,quote,author,tags"))
+        self.assertEqual(len(csv_text.strip().splitlines()), 10)
+
+    def test_attribute_fields(self):
+        cfg = ScrapeConfig(BASE + "/catalogue/", allow_private=True, item_selector="article.product_pod",
+                           fields=["title=h3 a@title", "price=p.price_color", "link=h3 a@href"])
+        items = Scraper(cfg, log=quiet).run()["pages"][0]["items"]
+        self.assertEqual(items[0]["title"], "A Light in the Test")
+        self.assertEqual(items[1]["price"], "£53.74")
+        self.assertTrue(items[0]["link"].startswith(BASE))
+
+    def test_robots_login_and_bot_check_are_skipped(self):
+        cfg = ScrapeConfig(BASE + "/", max_depth=1, max_pages=50, allow_private=True, delay=0.5)
+        r = Scraper(cfg, log=quiet).run()
+        reasons = {s["url"].replace(BASE, ""): s.get("skipped") for s in r["skipped"]}
+        self.assertEqual(reasons.get("/private/secret.html"), "disallowed by robots.txt")
+        self.assertEqual(reasons.get("/login.html"), "sign-in page")
+        self.assertEqual(reasons.get("/check.html"), "bot check or CAPTCHA")
+        fetched = [path for _, path, _ in REQUESTS]
+        self.assertNotIn("/private/secret.html", fetched)
+
+    def test_rate_limit_and_user_agent(self):
+        cfg = ScrapeConfig(BASE + "/", max_depth=5, allow_private=True, delay=0.5,
+                           follow_selector="li.next a", contact="https://example.com/contact")
+        Scraper(cfg, log=quiet).run()
+        pages = [(t, ua) for t, path, ua in REQUESTS if path != "/robots.txt"]
+        self.assertEqual(len(pages), 3)
+        gaps = [b[0] - a[0] for a, b in zip(pages, pages[1:])]
+        self.assertTrue(all(g >= 0.45 for g in gaps), gaps)
+        self.assertTrue(pages[0][1].startswith("GeneralScraper/"))
+        self.assertIn("contact: https://example.com/contact", pages[0][1])
+
+    def test_429_and_401_stop(self):
+        s = Scraper(ScrapeConfig(BASE + "/", allow_private=True), log=quiet)
+        self.assertIn("429", s.fetch(BASE + "/slow-down")["skipped"])
+        self.assertIn("stopped crawling", s.fetch(BASE + "/index.html")["skipped"])
+        s2 = Scraper(ScrapeConfig(BASE + "/", allow_private=True), log=quiet)
+        self.assertIn("sign-in", s2.fetch(BASE + "/members/")["skipped"])
+
+    def test_private_addresses_blocked_by_default(self):
+        r = Scraper(ScrapeConfig(BASE + "/"), log=quiet).run()
+        self.assertEqual(r["page_count"], 0)
+        self.assertIn("private or local", r["skipped"][0]["skipped"])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

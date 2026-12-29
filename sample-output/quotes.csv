@@ -1,0 +1,10 @@
+page_url,quote,author,tags
+http://127.0.0.1:8765/,"“Small steps every day add up, part 1.”",Ada Example,habits | work
+http://127.0.0.1:8765/,"“Read the rules before you crawl, part 1.”",Bo Sample,manners
+http://127.0.0.1:8765/,"“Measure twice, cut once, part 1.”",Cy Placeholder,craft
+http://127.0.0.1:8765/page/2/,"“Small steps every day add up, part 2.”",Ada Example,habits | work
+http://127.0.0.1:8765/page/2/,"“Read the rules before you crawl, part 2.”",Bo Sample,manners
+http://127.0.0.1:8765/page/2/,"“Measure twice, cut once, part 2.”",Cy Placeholder,craft
+http://127.0.0.1:8765/page/3/,"“Small steps every day add up, part 3.”",Ada Example,habits | work
+http://127.0.0.1:8765/page/3/,"“Read the rules before you crawl, part 3.”",Bo Sample,manners
+http://127.0.0.1:8765/page/3/,"“Measure twice, cut once, part 3.”",Cy Placeholder,craft

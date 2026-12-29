@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>General Scraper</title>
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --text:#1d1d1b; --muted:#6b6b66; --line:#e3e2dc; --accent:#3a5bd9; --warn:#a15c00; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#161615; --card:#1f1f1d; --text:#ecebe6; --muted:#a3a29b; --line:#33322e; --accent:#8aa2ff; --warn:#e0a650; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.sub { color: var(--muted); margin: 0 0 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  label { display:block; font-weight:600; margin: 10px 0 4px; font-size: 13px; }
+  .hint { color: var(--muted); font-weight: 400; }
+  input[type=text], input[type=number], textarea { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--text); font: inherit; }
+  textarea { min-height: 70px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+  .row { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  details summary { cursor:pointer; margin-top: 12px; color: var(--accent); }
+  button { margin-top: 14px; padding: 9px 18px; border:0; border-radius: 6px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
+  .err { color: var(--warn); }
+  .stats { display:flex; gap: 24px; flex-wrap: wrap; }
+  .stats div b { display:block; font-size: 22px; }
+  a { color: var(--accent); }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { border-bottom: 1px solid var(--line); text-align:left; padding: 6px 8px; vertical-align: top; }
+  .page h3 { margin: 0 0 4px; font-size: 16px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  pre { white-space: pre-wrap; max-height: 220px; overflow:auto; background: var(--bg); padding: 10px; border-radius: 6px; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>General Scraper</h1>
+  <p class="sub">Point it at a public page. It follows each site's robots.txt, waits between requests, and skips sign-in pages, paywalls and bot checks.</p>
+
+  <form method="post" class="card">
+    <label for="url">Start URL</label>
+    <input type="text" id="url" name="url" placeholder="https://quotes.toscrape.com/" value="{{ form.get('url','') }}" required>
+
+    <div class="row">
+      <div><label for="depth">Link depth <span class="hint">(0–{{ ui_max_depth }})</span></label>
+        <input type="number" id="depth" name="depth" min="0" max="{{ ui_max_depth }}" value="{{ form.get('depth', 0) }}"></div>
+      <div><label for="max_pages">Max pages <span class="hint">(1–{{ ui_max_pages }})</span></label>
+        <input type="number" id="max_pages" name="max_pages" min="1" max="{{ ui_max_pages }}" value="{{ form.get('max_pages', 10) }}"></div>
+      <div><label for="delay">Delay, seconds <span class="hint">(min 0.5)</span></label>
+        <input type="number" id="delay" name="delay" step="0.5" min="0.5" value="{{ form.get('delay', 1) }}"></div>
+    </div>
+
+    <details {% if form.get('item') or form.get('fields') or form.get('follow') %}open{% endif %}>
+      <summary>Custom extraction (optional)</summary>
+      <label for="item">Repeat for each element <span class="hint">CSS, e.g. <code>div.quote</code> or <code>article.product_pod</code></span></label>
+      <input type="text" id="item" name="item" value="{{ form.get('item','') }}">
+      <label for="fields">Fields, one per line <span class="hint"><code>name=css</code> or <code>name=css@attr</code></span></label>
+      <textarea id="fields" name="fields" placeholder="quote=span.text&#10;author=small.author&#10;link=a@href">{{ form.get('fields','') }}</textarea>
+      <label for="follow">Only follow links matching <span class="hint">CSS, e.g. <code>li.next a</code> for next-page links</span></label>
+      <input type="text" id="follow" name="follow" value="{{ form.get('follow','') }}">
+      <label for="url_contains">Only follow URLs containing</label>
+      <input type="text" id="url_contains" name="url_contains" value="{{ form.get('url_contains','') }}">
+      <label for="contact">Your contact for the user agent <span class="hint">(optional, helps site owners reach you)</span></label>
+      <input type="text" id="contact" name="contact" value="{{ form.get('contact','') }}">
+      <label><input type="checkbox" name="any_domain" {% if form.get('any_domain') %}checked{% endif %}> Also follow links to other sites</label>
+    </details>
+
+    <button type="submit">Scrape</button>
+    {% if error %}<p class="err">{{ error }}</p>{% endif %}
+  </form>
+
+  {% if result %}
+  <div class="card">
+    <div class="stats">
+      <div><b>{{ result.page_count }}</b>pages scraped</div>
+      <div><b>{{ result.skipped|length }}</b>skipped</div>
+      {% if result.item_count is not none %}<div><b>{{ result.item_count }}</b>items</div>{% endif %}
+    </div>
+    <p>Download: <a href="/download/{{ run_id }}.json">JSON</a> · <a href="/download/{{ run_id }}.csv">CSV</a></p>
+    {% if result.skipped %}
+      <details><summary>Skipped pages</summary>
+        <table><tr><th>URL</th><th>Why</th></tr>
+        {% for s in result.skipped %}<tr><td>{{ s.url }}</td><td>{{ s.skipped or s.error }}</td></tr>{% endfor %}
+        </table>
+      </details>
+    {% endif %}
+  </div>
+
+  {% for p in result.pages %}
+  <div class="card page">
+    <h3>{{ p.title or '(no title)' }}</h3>
+    <div class="muted"><a href="{{ p.url }}" rel="noopener noreferrer" target="_blank">{{ p.url }}</a> · depth {{ p.depth }} · {{ p.word_count }} words · {{ p.links|length }} links · {{ p.images|length }} images · {{ p.tables|length }} tables</div>
+    {% if p.description %}<p>{{ p.description }}</p>{% endif %}
+    {% if p.get('items') %}
+      {% set cols = p['items'][0].keys()|list %}
+      <table><tr>{% for c in cols %}<th>{{ c }}</th>{% endfor %}</tr>
+      {% for it in p['items'][:50] %}<tr>{% for c in cols %}<td>{{ it[c] }}</td>{% endfor %}</tr>{% endfor %}
+      </table>
+      {% if p['items']|length > 50 %}<p class="muted">Showing 50 of {{ p['items']|length }}. The download has all of them.</p>{% endif %}
+    {% elif p.get('fields') %}
+      <table>{% for name, vals in p.fields.items() %}<tr><th>{{ name }}</th><td>{{ vals[:20]|join(' | ') }}</td></tr>{% endfor %}</table>
+    {% endif %}
+    <details><summary>Main text</summary><pre>{{ p.text[:4000] }}</pre></details>
+  </div>
+  {% endfor %}
+  {% endif %}
+</main>
+</body>
+</html>

@@ -1,0 +1,221 @@
+{
+  "start_url": "http://127.0.0.1:8765/",
+  "started_at": "2026-12-29T17:18:41Z",
+  "finished_at": "2026-12-29T17:18:48Z",
+  "user_agent": "GeneralScraper/1.0.0 (+polite personal scraper; respects robots.txt)",
+  "settings": {
+    "max_depth": 1,
+    "max_pages": 10,
+    "delay": 1.0,
+    "same_domain": true,
+    "follow_selector": null,
+    "url_contains": null,
+    "fields": [],
+    "item_selector": null
+  },
+  "page_count": 2,
+  "item_count": null,
+  "pages": [
+    {
+      "url": "http://127.0.0.1:8765/",
+      "title": "Test Quotes - page 1",
+      "description": "Local test copy shaped like a quotes listing, page 1.",
+      "language": "en",
+      "headings": [
+        {
+          "level": 1,
+          "text": "Quotes, page 1"
+        }
+      ],
+      "links": [
+        {
+          "url": "http://127.0.0.1:8765/",
+          "text": "Home"
+        },
+        {
+          "url": "http://127.0.0.1:8765/login.html",
+          "text": "Login"
+        },
+        {
+          "url": "http://127.0.0.1:8765/private/secret.html",
+          "text": "Private"
+        },
+        {
+          "url": "http://127.0.0.1:8765/check.html",
+          "text": "Check"
+        },
+        {
+          "url": "http://127.0.0.1:8765/tag/habits/",
+          "text": "habits"
+        },
+        {
+          "url": "http://127.0.0.1:8765/tag/work/",
+          "text": "work"
+        },
+        {
+          "url": "http://127.0.0.1:8765/tag/manners/",
+          "text": "manners"
+        },
+        {
+          "url": "http://127.0.0.1:8765/tag/craft/",
+          "text": "craft"
+        },
+        {
+          "url": "http://127.0.0.1:8765/page/2/",
+          "text": "Next"
+        }
+      ],
+      "images": [
+        {
+          "url": "http://127.0.0.1:8765/img/logo.png",
+          "alt": "Site logo"
+        }
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Author",
+            "Quotes"
+          ],
+          "rows": [
+            [
+              "Ada Example",
+              "1"
+            ],
+            [
+              "Bo Sample",
+              "1"
+            ]
+          ]
+        }
+      ],
+      "text": "Quotes, page 1\n“Small steps every day add up, part 1.” by Ada Example\nhabits work\n“Read the rules before you crawl, part 1.” by Bo Sample\nmanners\n“Measure twice, cut once, part 1.” by Cy Placeholder\ncraft\nAuthor Quotes\nAda Example 1\nBo Sample 1\nNext",
+      "word_count": 47,
+      "status": 200,
+      "depth": 0
+    },
+    {
+      "url": "http://127.0.0.1:8765/page/2/",
+      "title": "Test Quotes - page 2",
+      "description": "Local test copy shaped like a quotes listing, page 2.",
+      "language": "en",
+      "headings": [
+        {
+          "level": 1,
+          "text": "Quotes, page 2"
+        }
+      ],
+      "links": [
+        {
+          "url": "http://127.0.0.1:8765/",
+          "text": "Home"
+        },
+        {
+          "url": "http://127.0.0.1:8765/login.html",
+          "text": "Login"
+        },
+        {
+          "url": "http://127.0.0.1:8765/private/secret.html",
+          "text": "Private"
+        },
+        {
+          "url": "http://127.0.0.1:8765/check.html",
+          "text": "Check"
+        },
+        {
+          "url": "http://127.0.0.1:8765/tag/habits/",
+          "text": "habits"
+        },
+        {
+          "url": "http://127.0.0.1:8765/tag/work/",
+          "text": "work"
+        },
+        {
+          "url": "http://127.0.0.1:8765/tag/manners/",
+          "text": "manners"
+        },
+        {
+          "url": "http://127.0.0.1:8765/tag/craft/",
+          "text": "craft"
+        },
+        {
+          "url": "http://127.0.0.1:8765/page/3/",
+          "text": "Next"
+        }
+      ],
+      "images": [
+        {
+          "url": "http://127.0.0.1:8765/img/logo.png",
+          "alt": "Site logo"
+        }
+      ],
+      "tables": [
+        {
+          "headers": [
+            "Author",
+            "Quotes"
+          ],
+          "rows": [
+            [
+              "Ada Example",
+              "1"
+            ],
+            [
+              "Bo Sample",
+              "1"
+            ]
+          ]
+        }
+      ],
+      "text": "Quotes, page 2\n“Small steps every day add up, part 2.” by Ada Example\nhabits work\n“Read the rules before you crawl, part 2.” by Bo Sample\nmanners\n“Measure twice, cut once, part 2.” by Cy Placeholder\ncraft\nAuthor Quotes\nAda Example 1\nBo Sample 1\nNext",
+      "word_count": 47,
+      "status": 200,
+      "depth": 1
+    }
+  ],
+  "skipped": [
+    {
+      "url": "http://127.0.0.1:8765/login.html",
+      "skipped": "sign-in page",
+      "title": "Sign in",
+      "status": 200,
+      "depth": 1
+    },
+    {
+      "url": "http://127.0.0.1:8765/private/secret.html",
+      "skipped": "disallowed by robots.txt",
+      "depth": 1
+    },
+    {
+      "url": "http://127.0.0.1:8765/check.html",
+      "skipped": "bot check or CAPTCHA",
+      "title": "Just a moment",
+      "status": 200,
+      "depth": 1
+    },
+    {
+      "url": "http://127.0.0.1:8765/tag/habits/",
+      "status": 404,
+      "error": "HTTP 404",
+      "depth": 1
+    },
+    {
+      "url": "http://127.0.0.1:8765/tag/work/",
+      "status": 404,
+      "error": "HTTP 404",
+      "depth": 1
+    },
+    {
+      "url": "http://127.0.0.1:8765/tag/manners/",
+      "status": 404,
+      "error": "HTTP 404",
+      "depth": 1
+    },
+    {
+      "url": "http://127.0.0.1:8765/tag/craft/",
+      "status": 404,
+      "error": "HTTP 404",
+      "depth": 1
+    }
+  ]
+}

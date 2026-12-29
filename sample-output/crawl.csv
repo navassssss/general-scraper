@@ -1,0 +1,23 @@
+url,status,depth,title,description,language,word_count,links,images,tables,text
+http://127.0.0.1:8765/,200,0,Test Quotes - page 1,"Local test copy shaped like a quotes listing, page 1.",en,47,9,1,1,"Quotes, page 1
+“Small steps every day add up, part 1.” by Ada Example
+habits work
+“Read the rules before you crawl, part 1.” by Bo Sample
+manners
+“Measure twice, cut once, part 1.” by Cy Placeholder
+craft
+Author Quotes
+Ada Example 1
+Bo Sample 1
+Next"
+http://127.0.0.1:8765/page/2/,200,1,Test Quotes - page 2,"Local test copy shaped like a quotes listing, page 2.",en,47,9,1,1,"Quotes, page 2
+“Small steps every day add up, part 2.” by Ada Example
+habits work
+“Read the rules before you crawl, part 2.” by Bo Sample
+manners
+“Measure twice, cut once, part 2.” by Cy Placeholder
+craft
+Author Quotes
+Ada Example 1
+Bo Sample 1
+Next"

@@ -1,0 +1,167 @@
+# General Scraper
+
+A polite, general-purpose web scraper. Give it a URL and it pulls out the page's
+title, description, main text, headings, links, images and tables. You can also
+tell it exactly what to grab with CSS selectors, follow "next page" links, and
+save everything as JSON or CSV.
+
+It comes two ways:
+
+- **A small web page** you run on your own computer (URL box, options, results, download buttons).
+- **A command-line tool** for scripts and bigger jobs.
+
+## What it will and won't do
+
+- Reads each site's `robots.txt` and skips anything it disallows, including the `Crawl-delay`.
+  If `robots.txt` can't be read (network error, or the site returns 401/403 for it), it doesn't crawl that site.
+- Waits between requests to the same site (1 second by default, never less than 0.5).
+- Sends an honest user agent: `GeneralScraper/1.0 (+polite personal scraper; respects robots.txt)`.
+  Add your own contact with `--contact` so site owners can reach you.
+- Stops on a site that answers 429 (too many requests).
+- Skips sign-in pages, paywalls (401/402/403), and CAPTCHA or "verify you are human" pages.
+  It never tries to get past them.
+- Stays on the start site unless you allow other sites. Stops at `--max-pages` (20 by default).
+- Refuses localhost and private-network addresses unless you pass `--allow-private`.
+- Reads only the HTML a server sends. Pages that build their content with JavaScript
+  may come back mostly empty.
+
+Check a site's terms of use before you scrape it, and only collect what you're allowed to.
+
+## Install
+
+Needs Python 3.9 or newer.
+
+```bash
+cd general-scraper
+python3 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+## Use the web page
+
+```bash
+python app.py
+```
+
+Then open http://127.0.0.1:5000 in your browser. Fill in the URL, press **Scrape**,
+and use the **JSON** or **CSV** links to download. "Custom extraction" holds the
+selector options described below.
+
+The web page only listens on your own computer. To change its limits:
+`SCRAPER_UI_MAX_PAGES` (default 100), `SCRAPER_UI_MAX_DEPTH` (default 3), `PORT` (default 5000).
+
+## Host it on Render (free)
+
+The repo has a `render.yaml` file, so Render sets most things up for you.
+
+1. If the repo is private and you want it public: on GitHub open the repo,
+   **Settings**, scroll to **Danger Zone**, **Change visibility**, **Public**.
+2. Sign up at https://render.com (you can sign in with GitHub).
+3. In Render, choose **New**, then **Blueprint**, and pick this repo.
+   (For a public repo you can also paste its URL.)
+4. Render asks for `SCRAPER_PASSWORD`. Type a password of your own and keep it somewhere safe.
+5. Press **Apply** (or **Deploy Blueprint**) and wait for the build to finish.
+6. Open the `.onrender.com` address Render shows. Sign in with user name `admin`
+   and the password you chose.
+
+Notes:
+- The app won't run on Render without `SCRAPER_PASSWORD`, so strangers can't use it to send requests from your account.
+- On the free plan the app sleeps after 15 minutes with no visitors and takes about a minute to wake.
+- Change the user name with `SCRAPER_USERNAME`, and the page limit with `SCRAPER_UI_MAX_PAGES`, in the service's **Environment** settings.
+- Each scrape runs while the page loads, so keep crawls small in the web page (the limit there is 50 pages).
+
+## Use the command line
+
+Scrape one page and print JSON:
+
+```bash
+python cli.py https://quotes.toscrape.com/
+```
+
+Crawl one level of links, save JSON and CSV:
+
+```bash
+python cli.py https://books.toscrape.com/ --depth 1 --max-pages 10 -o books.json --csv books.csv
+```
+
+One row per item, following "next" links through the pages:
+
+```bash
+python cli.py https://quotes.toscrape.com/ \
+  --item "div.quote" \
+  --field "quote=span.text" --field "author=small.author" --field "tags=div.tags a.tag" \
+  --follow "li.next a" --depth 10 --csv quotes.csv
+```
+
+Take an attribute instead of text with `@`:
+
+```bash
+python cli.py https://books.toscrape.com/ \
+  --item "article.product_pod" \
+  --field "title=h3 a@title" --field "price=p.price_color" --field "link=h3 a@href" \
+  --csv books.csv
+```
+
+### Options
+
+| Option | What it does |
+|---|---|
+| `--depth N` | How many links deep to follow (0 = only the start page) |
+| `--max-pages N` | Stop after N pages (default 20) |
+| `--delay S` | Seconds between requests to a site (default 1, min 0.5) |
+| `--follow CSS` | Only follow links matching this selector, e.g. `li.next a` |
+| `--url-contains TEXT` | Only follow links whose URL contains TEXT |
+| `--any-domain` | Also follow links to other sites |
+| `--item CSS` | Make one record per matching element |
+| `--field NAME=CSS[@attr]` | A value to collect; repeat for more fields |
+| `--contact X` | Your URL or email, added to the user agent |
+| `-o FILE` / `--csv FILE` | Save JSON / CSV |
+| `--include-html` | Keep each page's raw HTML in the JSON |
+| `--allow-private` | Allow localhost or private-network URLs |
+| `-q` | No progress messages |
+
+A field that matches several elements gives a list (joined with ` | ` in CSV).
+Without `--item`, fields are collected for the whole page.
+
+## Output
+
+JSON holds the settings, every scraped page and every skipped page with the reason.
+Each page has `url`, `status`, `depth`, `title`, `description`, `language`, `headings`,
+`text`, `word_count`, `links`, `images`, `tables`, and `items` or `fields` if you asked for them.
+
+CSV has one row per item when you use `--item`, otherwise one row per page.
+
+See `sample-output/` for examples.
+
+## Use it from Python
+
+```python
+from scraper import Scraper, ScrapeConfig, to_csv
+
+cfg = ScrapeConfig("https://quotes.toscrape.com/", max_depth=3, follow_selector="li.next a",
+                   item_selector="div.quote", fields=["quote=span.text", "author=small.author"])
+result = Scraper(cfg).run()
+open("quotes.csv", "w").write(to_csv(result))
+```
+
+## Tests
+
+The tests run without the internet. They serve a small test site from `tests/site/`
+on your own computer and check text extraction, item fields, pagination, robots.txt,
+the wait between requests, the user agent, and that sign-in pages, CAPTCHA pages,
+429 and 401 responses are skipped.
+
+```bash
+python tests/run_tests.py
+```
+
+## Files
+
+- `scraper/core.py` crawler, robots.txt, waiting between requests, skip rules
+- `scraper/extract.py` turns a page into data
+- `scraper/export.py` JSON and CSV
+- `cli.py` command line
+- `app.py`, `templates/index.html` the web page
+- `tests/` offline tests and test site
+- `sample-output/` example results from the test site
