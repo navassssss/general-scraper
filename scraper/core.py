@@ -31,7 +31,9 @@ class ScrapeConfig:
     item_selector: str | None = None      # repeat fields for each matching element
     user_agent: str = DEFAULT_AGENT
     contact: str | None = None      # optional contact (URL or email) added to the user agent
-    timeout: float = 20.0
+    timeout: float = 45.0           # seconds to wait for a page to answer
+    connect_timeout: float = 10.0   # seconds to wait for the connection itself
+    retries: int = 1                # extra tries after a timeout or dropped connection
     max_bytes: int = 5_000_000
     allow_private: bool = False     # allow localhost / private network addresses
     include_html: bool = False
@@ -40,9 +42,10 @@ class ScrapeConfig:
 class RobotsCache:
     """Fetches and caches robots.txt per site."""
 
-    def __init__(self, session: requests.Session, agent: str, timeout: float):
+    def __init__(self, session: requests.Session, agent: str, timeout):
         self.session, self.agent, self.timeout = session, agent, timeout
         self._cache: dict[str, RobotFileParser] = {}
+        self.errors: dict[str, str] = {}   # site -> why robots.txt couldn't be read
 
     def _parser(self, url: str) -> RobotFileParser:
         p = urlparse(url)
@@ -53,15 +56,20 @@ class RobotsCache:
         robots_url = root + "/robots.txt"
         rp.set_url(robots_url)
         try:
-            resp = self.session.get(robots_url, timeout=self.timeout)
+            try:
+                resp = self.session.get(robots_url, timeout=self.timeout)
+            except (requests.Timeout, requests.ConnectionError):
+                time.sleep(2)
+                resp = self.session.get(robots_url, timeout=self.timeout)
             if resp.status_code in (401, 403):
                 rp.disallow_all = True          # site keeps robots.txt private: treat as "no"
             elif resp.status_code >= 400:
                 rp.allow_all = True             # no robots.txt: crawling is allowed
             else:
                 rp.parse(resp.text.splitlines())
-        except requests.RequestException:
+        except requests.RequestException as exc:
             rp.disallow_all = True              # can't check the rules: don't crawl
+            self.errors[root] = _friendly_error(exc)
         self._cache[root] = rp
         return rp
 
@@ -89,6 +97,21 @@ def _is_private_host(host: str) -> bool:
     return False
 
 
+def _friendly_error(exc: Exception) -> str:
+    if isinstance(exc, requests.exceptions.SSLError):
+        return "the site's security certificate couldn't be checked"
+    if isinstance(exc, requests.ConnectTimeout):
+        return "couldn't connect to the site in time"
+    if isinstance(exc, requests.ReadTimeout):
+        return ("the site didn't answer in time; it may be slow right now, or it may hold back "
+                "requests from servers like this one")
+    if isinstance(exc, requests.ConnectionError):
+        return "couldn't reach the site (it may be down, or the address may be wrong)"
+    if isinstance(exc, requests.TooManyRedirects):
+        return "the site redirected too many times"
+    return str(exc)
+
+
 class Scraper:
     def __init__(self, config: ScrapeConfig, log=print):
         self.cfg = config
@@ -103,7 +126,7 @@ class Scraper:
             "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5",
             "Accept-Language": "en;q=0.9,*;q=0.5",
         })
-        self.robots = RobotsCache(self.session, agent, config.timeout)
+        self.robots = RobotsCache(self.session, agent, (config.connect_timeout, config.timeout))
         self._last_hit: dict[str, float] = {}
         self._stopped_hosts: set[str] = set()
 
@@ -130,6 +153,9 @@ class Scraper:
         if p.netloc in self._stopped_hosts:
             return "site asked us to slow down or refused access; stopped crawling it"
         if not self.robots.allowed(url):
+            root = f"{p.scheme}://{p.netloc}"
+            if root in self.robots.errors:
+                return f"couldn't read the site's robots.txt, so it wasn't scraped: {self.robots.errors[root]}"
             return "disallowed by robots.txt"
         return None
 
@@ -139,10 +165,20 @@ class Scraper:
         if reason:
             return {"url": url, "skipped": reason}
         self._wait_turn(url)
-        try:
-            resp = self.session.get(url, timeout=self.cfg.timeout, stream=True, allow_redirects=True)
-        except requests.RequestException as exc:
-            return {"url": url, "error": str(exc)}
+        resp = None
+        for attempt in range(self.cfg.retries + 1):
+            try:
+                resp = self.session.get(url, timeout=(self.cfg.connect_timeout, self.cfg.timeout),
+                                        stream=True, allow_redirects=True)
+                break
+            except (requests.Timeout, requests.ConnectionError) as exc:
+                if attempt < self.cfg.retries:
+                    self.log(f"  -> {_friendly_error(exc)}; trying once more")
+                    time.sleep(max(self.cfg.delay, 2) * (attempt + 1))
+                    continue
+                return {"url": url, "error": _friendly_error(exc)}
+            except requests.RequestException as exc:
+                return {"url": url, "error": _friendly_error(exc)}
 
         host = urlparse(url).netloc
         if resp.status_code == 429:

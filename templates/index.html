@@ -81,7 +81,7 @@
     </div>
     <p>Download: <a href="/download/{{ run_id }}.json">JSON</a> · <a href="/download/{{ run_id }}.csv">CSV</a></p>
     {% if result.skipped %}
-      <details><summary>Skipped pages</summary>
+      <details {% if result.page_count == 0 %}open{% endif %}><summary>Skipped pages</summary>
         <table><tr><th>URL</th><th>Why</th></tr>
         {% for s in result.skipped %}<tr><td>{{ s.url }}</td><td>{{ s.skipped or s.error }}</td></tr>{% endfor %}
         </table>

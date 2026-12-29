@@ -120,6 +120,7 @@ python cli.py https://books.toscrape.com/ \
 | `--delay S` | Seconds between requests to a site (default 1, min 0.5) |
 | `--follow CSS` | Only follow links matching this selector, e.g. `li.next a` |
 | `--url-contains TEXT` | Only follow links whose URL contains TEXT |
+| `--timeout S` | Seconds to wait for a page to answer (default 45). A slow or dropped page gets one more try |
 | `--any-domain` | Also follow links to other sites |
 | `--item CSS` | Make one record per matching element |
 | `--field NAME=CSS[@attr]` | A value to collect; repeat for more fields |

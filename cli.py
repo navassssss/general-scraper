@@ -22,6 +22,7 @@ def main(argv=None) -> int:
     ap.add_argument("--depth", type=int, default=0, help="link depth to follow (0 = only this page)")
     ap.add_argument("--max-pages", type=int, default=20, help="stop after this many pages (default 20)")
     ap.add_argument("--delay", type=float, default=1.0, help="seconds between requests to a site (min 0.5)")
+    ap.add_argument("--timeout", type=float, default=45.0, help="seconds to wait for a page (default 45)")
     ap.add_argument("--any-domain", action="store_true", help="also follow links to other sites")
     ap.add_argument("--follow", metavar="CSS", help="only follow links matching this CSS selector, e.g. 'li.next a'")
     ap.add_argument("--url-contains", metavar="TEXT", help="only follow links whose URL contains TEXT")
@@ -38,7 +39,7 @@ def main(argv=None) -> int:
 
     cfg = ScrapeConfig(
         start_url=args.url, max_depth=args.depth, max_pages=args.max_pages,
-        delay=args.delay, same_domain=not args.any_domain, follow_selector=args.follow,
+        delay=args.delay, timeout=args.timeout, same_domain=not args.any_domain, follow_selector=args.follow,
         url_contains=args.url_contains, fields=args.field, item_selector=args.item,
         contact=args.contact, allow_private=args.allow_private, include_html=args.include_html,
     )

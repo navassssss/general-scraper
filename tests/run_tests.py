@@ -31,6 +31,13 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_response(429)
             self.end_headers()
             return
+        if self.path.startswith("/slow"):
+            time.sleep(2)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            self.wfile.write(b"<html><title>slow</title></html>")
+            return
         if self.path.startswith("/members"):
             self.send_response(401)
             self.end_headers()
@@ -121,6 +128,12 @@ class ScraperTests(unittest.TestCase):
         self.assertIn("stopped crawling", s.fetch(BASE + "/index.html")["skipped"])
         s2 = Scraper(ScrapeConfig(BASE + "/", allow_private=True), log=quiet)
         self.assertIn("sign-in", s2.fetch(BASE + "/members/")["skipped"])
+
+    def test_slow_page_retries_then_explains(self):
+        s = Scraper(ScrapeConfig(BASE + "/", allow_private=True, timeout=0.5, delay=0.5), log=quiet)
+        r = s.fetch(BASE + "/slow")
+        self.assertIn("didn't answer in time", r["error"])
+        self.assertEqual(sum(1 for _, path, _ in REQUESTS if path == "/slow"), 2)
 
     def test_private_addresses_blocked_by_default(self):
         r = Scraper(ScrapeConfig(BASE + "/"), log=quiet).run()
