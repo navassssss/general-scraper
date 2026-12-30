@@ -11,9 +11,9 @@ from collections import OrderedDict
 
 import hmac
 import re
-from urllib.parse import urlencode
+import secrets
 
-from flask import Flask, Response, abort, render_template, request
+from flask import Flask, Response, abort, redirect, render_template, request
 from markupsafe import Markup, escape
 
 from scraper import Scraper, ScrapeConfig, to_csv, to_json
@@ -103,10 +103,28 @@ def reader(blocks, run_id):
     return Markup("").join(out)
 
 
+LINKS: "OrderedDict[str, tuple[str, str]]" = OrderedDict()   # token -> (url, run_id)
+LINK_TOKENS: dict[tuple[str, str], str] = {}                   # (url, run_id) -> token
+MAX_LINKS = 50_000
+
+
 @app.template_filter("scrape_url")
 def scrape_url(url, run_id):
-    """Address that scrapes this URL here, with the given run's settings."""
-    return "/?" + urlencode({"scrape": url, "from": run_id or ""})
+    """A private address that scrapes this URL here with the given run's settings.
+
+    The address is a random code, so the browser's address bar and history never
+    show which page was scraped.
+    """
+    key = (url, run_id or "")
+    token = LINK_TOKENS.get(key)
+    if token is None:
+        token = secrets.token_urlsafe(9)
+        LINKS[token] = key
+        LINK_TOKENS[key] = token
+        while len(LINKS) > MAX_LINKS:
+            _, old_key = LINKS.popitem(last=False)
+            LINK_TOKENS.pop(old_key, None)
+    return "/go/" + token
 
 
 @app.template_filter("host")
@@ -151,20 +169,54 @@ def run_scrape(form):
     return result, run_id, None
 
 
+def _page(form=None, result=None, run_id=None, error=None, status=200):
+    return render_template("index.html", form=form or {}, result=result, run_id=run_id, error=error,
+                           ui_max_pages=UI_MAX_PAGES, ui_max_depth=UI_MAX_DEPTH), status
+
+
+@app.after_request
+def private_headers(resp):
+    # Don't tell other sites where visitors came from, and keep the app out of search engines.
+    resp.headers["Referrer-Policy"] = "no-referrer"
+    resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+    if resp.mimetype == "text/html":
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 @app.route("/", methods=["GET", "POST"])
 def index():
-    result, run_id, error, form = None, None, None, {}
     if request.method == "POST":
         form = request.form.to_dict()
         result, run_id, error = run_scrape(form)
-    elif request.args.get("scrape"):
-        # A link clicked in the results: scrape just that page, with the earlier
-        # run's extraction settings (selectors, delay) but no further crawling.
-        form = dict(SETTINGS.get(request.args.get("from", ""), {}))
-        form.update({"url": request.args["scrape"], "depth": "0", "max_pages": "1"})
-        result, run_id, error = run_scrape(form)
-    return render_template("index.html", form=form, result=result, run_id=run_id, error=error,
-                           ui_max_pages=UI_MAX_PAGES, ui_max_depth=UI_MAX_DEPTH)
+        if error:
+            return _page(form=form, error=error, status=400)
+        return redirect(f"/r/{run_id}", code=303)
+    return _page()
+
+
+@app.route("/r/<run_id>")
+def show(run_id):
+    result = RESULTS.get(run_id)
+    if result is None:
+        return _page(error="Those results have expired. Scrape the page again.", status=404)
+    return _page(form=SETTINGS.get(run_id, {}), result=result, run_id=run_id)
+
+
+@app.route("/go/<token>")
+def go(token):
+    """A link clicked in the results: scrape just that page, with the earlier run's
+    extraction settings (selectors, delay) but no further crawling."""
+    target = LINKS.get(token)
+    if target is None:
+        return _page(error="That link has expired. Paste its address above to scrape it.", status=404)
+    url, from_run = target
+    form = dict(SETTINGS.get(from_run, {}))
+    form.update({"url": url, "depth": "0", "max_pages": "1"})
+    result, run_id, error = run_scrape(form)
+    if error:
+        return _page(form=form, error=error, status=400)
+    return redirect(f"/r/{run_id}", code=303)
 
 
 @app.route("/download/<run_id>.<fmt>")

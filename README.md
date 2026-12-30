@@ -56,6 +56,13 @@ Each scraped page gets its own card with tabs:
 
 The page works on phones and follows your device's light or dark mode.
 
+Privacy: the browser tab always reads "General Scraper", and the address bar only ever
+shows a random code (like `/r/3f9c1a2b7d4e` or `/go/Xa81...`), never the address or title
+of a page you scraped, so your browser history doesn't list them either. The app also
+tells browsers not to send it as a referrer and asks search engines not to index it.
+Results and those codes live only in the app's memory, so they're gone after the app
+restarts (on Render's free plan, that's after 15 minutes with no visitors).
+
 In the JSON, `text` is the plain main text, `blocks` is the same content as a list of
 `heading`, `paragraph`, `item`, `quote` and `code` blocks, and `text_with_links` has each
 link written as `[link text](URL)`.
