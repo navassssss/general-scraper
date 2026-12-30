@@ -12,6 +12,7 @@ from collections import OrderedDict
 import hmac
 import re
 import secrets
+import threading
 
 from flask import Flask, Response, abort, redirect, render_template, request
 from markupsafe import Markup, escape
@@ -106,6 +107,11 @@ def reader(blocks, run_id):
 LINKS: "OrderedDict[str, tuple[str, str]]" = OrderedDict()   # token -> (url, run_id)
 LINK_TOKENS: dict[tuple[str, str], str] = {}                   # (url, run_id) -> token
 MAX_LINKS = 50_000
+
+
+@app.template_filter("token")
+def token_of(url, run_id):
+    return scrape_url(url, run_id).rsplit("/", 1)[-1]
 
 
 @app.template_filter("scrape_url")
@@ -203,17 +209,61 @@ def show(run_id):
     return _page(form=SETTINGS.get(run_id, {}), result=result, run_id=run_id)
 
 
+PREFETCH: "OrderedDict[str, dict]" = OrderedDict()   # token -> {"done": Event, "run_id": str|None}
+PREFETCH_LOCK = threading.Lock()
+MAX_PREFETCH = 200
+
+
+def _scrape_link(token):
+    """Scrape the page a result link points to: just that page, with the earlier
+    run's extraction settings (selectors, delay) but no further crawling."""
+    url, from_run = LINKS[token]
+    form = dict(SETTINGS.get(from_run, {}))
+    form.update({"url": url, "depth": "0", "max_pages": "1"})
+    return form, run_scrape(form)
+
+
+@app.route("/prefetch/<token>", methods=["POST"])
+def prefetch(token):
+    """Load the next page in the background so it opens at once when tapped.
+
+    Only one load runs per link. It goes through the same scraper, so robots.txt and
+    the wait between requests to the site still apply.
+    """
+    if token not in LINKS:
+        return {"ready": False}, 404
+    with PREFETCH_LOCK:
+        job = PREFETCH.get(token)
+        if job is None:
+            job = PREFETCH[token] = {"done": threading.Event(), "run_id": None}
+            while len(PREFETCH) > MAX_PREFETCH:
+                PREFETCH.popitem(last=False)
+
+            def work():
+                try:
+                    _, (result, run_id, error) = _scrape_link(token)
+                    if not error and result and result.get("page_count"):
+                        job["run_id"] = run_id
+                finally:
+                    job["done"].set()
+
+            threading.Thread(target=work, daemon=True).start()
+    job["done"].wait(timeout=120)
+    return {"ready": bool(job["run_id"])}
+
+
 @app.route("/go/<token>")
 def go(token):
     """A link clicked in the results: scrape just that page, with the earlier run's
     extraction settings (selectors, delay) but no further crawling."""
-    target = LINKS.get(token)
-    if target is None:
+    if token not in LINKS:
         return _page(error="That link has expired. Paste its address above to scrape it.", status=404)
-    url, from_run = target
-    form = dict(SETTINGS.get(from_run, {}))
-    form.update({"url": url, "depth": "0", "max_pages": "1"})
-    result, run_id, error = run_scrape(form)
+    job = PREFETCH.get(token)
+    if job is not None:  # loaded (or loading) in the background already
+        job["done"].wait(timeout=120)
+        if job["run_id"] in RESULTS:
+            return redirect(f"/r/{job['run_id']}", code=303)
+    form, (result, run_id, error) = _scrape_link(token)
     if error:
         return _page(form=form, error=error, status=400)
     return redirect(f"/r/{run_id}", code=303)

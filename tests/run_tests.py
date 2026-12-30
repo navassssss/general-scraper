@@ -124,6 +124,24 @@ class ScraperTests(unittest.TestCase):
         self.assertGreater(p["word_count"], 300)
         self.assertEqual(len(p["notes"]), 2)
 
+    def test_pagination_detection(self):
+        from scraper.extract import extract
+        html = ('<html><body><article><p>Text</p></article><div class="pagination">'
+                '<a href="/s?page=1">1</a><span class="current">2</span><a href="/s?page=3">3</a>'
+                '<a href="/s?page=3">Next »</a><a href="http://other.test/9">9</a></div></body></html>')
+        pg = extract(html, "http://site.test/s?page=2")["pagination"]
+        self.assertEqual([x["label"] for x in pg["pages"]], ["1", "2", "3"])
+        self.assertTrue(pg["pages"][1]["current"])
+        self.assertEqual(pg["next"], "http://site.test/s?page=3")
+        self.assertEqual(pg["prev"], "http://site.test/s?page=1")
+
+    def test_wait_is_shared_between_scrapers(self):
+        cfg = ScrapeConfig(BASE + "/", allow_private=True, delay=0.6)
+        Scraper(cfg, log=quiet).fetch(BASE + "/index.html")
+        Scraper(cfg, log=quiet).fetch(BASE + "/page/2/")
+        hits = [t for t, path, _ in REQUESTS if path in ("/index.html", "/page/2/")]
+        self.assertGreaterEqual(hits[1] - hits[0], 0.55)
+
     def test_rate_limit_and_user_agent(self):
         cfg = ScrapeConfig(BASE + "/", max_depth=5, allow_private=True, delay=0.5,
                            follow_selector="li.next a", contact="https://example.com/contact")

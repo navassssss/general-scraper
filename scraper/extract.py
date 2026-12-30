@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from urllib.parse import urljoin, urldefrag
+from urllib.parse import urljoin, urldefrag, urlparse
 
 from bs4 import BeautifulSoup
 
@@ -173,6 +173,94 @@ def content_blocks(html: str, link_base: str) -> list[dict]:
     return _blocks(BeautifulSoup(html, "lxml"), link_base)
 
 
+NEXT_WORDS = {"next", "next page", "next »", "next ›", "next >", "next>>", "»", "›", ">", ">>", "→",
+              "older", "older posts", "older entries", "more", "load more", "continue"}
+PREV_WORDS = {"prev", "previous", "previous page", "« previous", "‹ previous", "< prev", "«", "‹", "<",
+              "<<", "←", "newer", "newer posts", "newer entries"}
+_NUM = re.compile(r"^\d{1,4}$")
+
+
+def _same_site(url: str, base: str) -> bool:
+    return urlparse(url).netloc == urlparse(base).netloc
+
+
+def _word(el) -> str:
+    text = _clean(el.get_text(" ")).lower()
+    return text or _clean(el.get("aria-label", "") or el.get("title", "")).lower()
+
+
+def pagination(soup: BeautifulSoup, url: str) -> dict:
+    """Find the page's page-number links (1 2 3 … Next) and its next and previous pages.
+
+    Returns {"pages": [{"label", "url", "current"}...] in page order, "next": url or None,
+    "prev": url or None}. Only links on the same site count.
+    """
+    def absolute(a):
+        href = urldefrag(urljoin(url, a.get("href", "")))[0]
+        return href if href.startswith(("http://", "https://")) and _same_site(href, url) else None
+
+    # The element that holds the most page-number links is the page bar.
+    counts: dict[int, tuple] = {}
+    for a in soup.find_all("a", href=True):
+        if not _NUM.match(_clean(a.get_text(" "))) or not absolute(a):
+            continue
+        for parent in a.parents:
+            if parent.name in ("nav", "ul", "ol", "div", "p", "section", "td", "span"):
+                n = sum(1 for x in parent.find_all("a", href=True) if _NUM.match(_clean(x.get_text(" "))))
+                if n >= 2:
+                    counts[id(parent)] = (n, parent)
+                    break
+    bar = max(counts.values(), key=lambda t: t[0])[1] if counts else None
+
+    pages, current = [], None
+    if bar is not None:
+        for el in bar.find_all(["a", "span", "strong", "em", "b", "li"]):
+            if el.name == "li" or el.find(["a", "span", "strong", "em", "b"]):
+                continue  # use the innermost element
+            label = _clean(el.get_text(" "))
+            if not _NUM.match(label):
+                continue
+            href = absolute(el) if el.name == "a" else None
+            is_current = (href is None or href == urldefrag(url)[0]
+                          or el.get("aria-current") in ("page", "true")
+                          or any(c in " ".join(el.get("class", [])).lower() for c in ("current", "active", "selected"))
+                          or any(c in " ".join((el.parent.get("class") or [])).lower() for c in ("current", "active")))
+            if pages and pages[-1]["label"] == label:
+                continue
+            pages.append({"label": label, "url": href, "current": bool(is_current)})
+            if is_current and current is None:
+                current = len(pages) - 1
+
+    def by_rel(rel):
+        for tag in soup.find_all(["link", "a"], href=True):
+            rels = [r.lower() for r in (tag.get("rel") or [])]
+            if rel in rels:
+                h = absolute(tag)
+                if h:
+                    return h
+        return None
+
+    def by_words(words):
+        scope = [bar] if bar is not None else []
+        scope.append(soup)
+        for root in scope:
+            for a in root.find_all("a", href=True):
+                if _word(a) in words:
+                    h = absolute(a)
+                    if h and h != urldefrag(url)[0]:
+                        return h
+        return None
+
+    nxt = by_rel("next") or by_words(NEXT_WORDS)
+    prev = by_rel("prev") or by_rel("previous") or by_words(PREV_WORDS)
+    if current is not None:
+        if nxt is None and current + 1 < len(pages):
+            nxt = pages[current + 1]["url"]
+        if prev is None and current > 0:
+            prev = pages[current - 1]["url"]
+    return {"pages": pages, "next": nxt, "prev": prev}
+
+
 def tables(soup: BeautifulSoup, limit: int = 20) -> list[dict]:
     out = []
     for table in soup.find_all("table")[:limit]:
@@ -220,6 +308,7 @@ def extract(html: str, url: str, fields: list[str] | None = None,
         seen.add(href)
         links.append({"url": href, "text": _clean(a.get_text(" "))})
     result["links"] = links
+    result["pagination"] = pagination(soup, url)
 
     images, seen = [], set()
     for img in soup.find_all("img"):

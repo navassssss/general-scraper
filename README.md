@@ -51,6 +51,7 @@ selector options described below.
 Each scraped page gets its own card with tabs:
 
 - **Text**: the main content laid out for reading, with its headings, paragraphs, lists and quotes in page order. Its links stay in place. Tap one to scrape that page right there with the same settings; the small arrow opens the original page.
+- **Page bar**: when a page has page numbers or Next and Previous links, the Text tab shows them as buttons above and below the text. While you read, the app loads just the next page in the background, so it opens at once when you tap Next. That background load still follows robots.txt and the wait between requests.
 - **Links**: every link, numbered in the order it appears on the page, with a filter box.
 - **Images**, **Tables**, **Headings**, and **Items** or **Fields** when you set selectors.
 
@@ -64,7 +65,8 @@ Results and those codes live only in the app's memory, so they're gone after the
 restarts (on Render's free plan, that's after 15 minutes with no visitors).
 
 In the JSON, `text` is the plain main text, `blocks` is the same content as a list of
-`heading`, `paragraph`, `item`, `quote` and `code` blocks, and `text_with_links` has each
+`heading`, `paragraph`, `item`, `quote` and `code` blocks, `pagination` holds the page
+numbers and the next and previous page addresses, and `text_with_links` has each
 link written as `[link text](URL)`.
 
 The web page only listens on your own computer. To change its limits:

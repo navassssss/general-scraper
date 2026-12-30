@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ipaddress
 import socket
+import threading
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -15,6 +16,10 @@ from bs4 import BeautifulSoup, UnicodeDammit
 from .extract import extract
 
 VERSION = "1.0.0"
+# When each site was last asked for a page, shared by every Scraper in this process.
+_LAST_HIT: dict[str, float] = {}
+_HOST_LOCK = threading.Lock()
+
 DEFAULT_AGENT = f"GeneralScraper/{VERSION} (+polite personal scraper; respects robots.txt)"
 
 
@@ -127,22 +132,27 @@ class Scraper:
             "Accept-Language": "en;q=0.9,*;q=0.5",
         })
         self.robots = RobotsCache(self.session, agent, (config.connect_timeout, config.timeout))
-        self._last_hit: dict[str, float] = {}
         self._stopped_hosts: set[str] = set()
 
     # ---- politeness -------------------------------------------------------
     def _wait_turn(self, url: str) -> None:
+        """Wait our turn for this site. The wait is shared by every scrape in this
+        process (the web page's background loading included), so several runs at
+        once still keep to one request per delay for each site."""
         host = urlparse(url).netloc
         delay = max(self.cfg.delay, 0.5)
         robots_delay = self.robots.crawl_delay(url)
         if robots_delay:
             delay = max(delay, robots_delay)
-        last = self._last_hit.get(host)
-        if last is not None:
-            wait = delay - (time.monotonic() - last)
-            if wait > 0:
-                time.sleep(wait)
-        self._last_hit[host] = time.monotonic()
+        while True:
+            with _HOST_LOCK:
+                last = _LAST_HIT.get(host)
+                now = time.monotonic()
+                wait = 0 if last is None else delay - (now - last)
+                if wait <= 0:
+                    _LAST_HIT[host] = now
+                    return
+            time.sleep(wait)
 
     def _check_url(self, url: str) -> str | None:
         p = urlparse(url)
