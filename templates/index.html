@@ -3,186 +3,249 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f6f6f3" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">
 <title>General Scraper</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<script>
+  // Apply the saved theme before the page draws, so it never flashes the wrong colours.
+  (function () { try { var t = localStorage.getItem('gs-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {} })();
+</script>
 <style>
   :root {
-    --bg:#f6f6f3; --card:#ffffff; --soft:#f0efeb; --text:#1c1c1a; --muted:#6c6b65; --line:#e4e3dd;
-    --accent:#3457d5; --accent-text:#ffffff;
-    --ok:#1f7a4d; --ok-soft:#e3f3ea; --warn:#9a5b00; --warn-soft:#fbf0dc; --bad:#b3261e; --bad-soft:#fbe6e4;
-    --radius:14px; --shadow:0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04);
+    --bg:#f5f6f8; --card:#ffffff; --raise:#ffffff; --soft:#eef0f4; --ink:#111827; --muted:#646b78; --faint:#8b93a1; --line:#e3e6eb;
+    --accent:#2457e6; --accent-ink:#ffffff; --accent-soft:#e7eefe;
+    --ok:#137a4b; --ok-soft:#e2f4ea; --warn:#9a5800; --warn-soft:#fdf1dc; --bad:#b42318; --bad-soft:#fde7e5;
+    --shadow: 0 1px 2px rgba(16,24,40,.05), 0 6px 20px rgba(16,24,40,.06);
+    --r: 16px; color-scheme: light;
+  }
+  :root[data-theme=dark] {
+    --bg:#0b0d12; --card:#141820; --raise:#1a1f29; --soft:#1d2330; --ink:#e7e9ee; --muted:#a2a9b6; --faint:#7d8594; --line:#262d3a;
+    --accent:#7ea2ff; --accent-ink:#0b1020; --accent-soft:#1c2643;
+    --ok:#69d29c; --ok-soft:#14291f; --warn:#f2b860; --warn-soft:#33260f; --bad:#ff8f84; --bad-soft:#3a1916;
+    --shadow: none; color-scheme: dark;
   }
   @media (prefers-color-scheme: dark) {
-    :root {
-      --bg:#121211; --card:#1c1c1a; --soft:#252522; --text:#ecebe6; --muted:#a19f97; --line:#2f2e2a;
-      --accent:#8ea4ff; --accent-text:#10132a;
-      --ok:#6fd3a0; --ok-soft:#173226; --warn:#f0b65a; --warn-soft:#3a2c14; --bad:#ff8a80; --bad-soft:#3d1d1b;
-      --shadow:none;
+    :root:not([data-theme=light]) {
+      --bg:#0b0d12; --card:#141820; --raise:#1a1f29; --soft:#1d2330; --ink:#e7e9ee; --muted:#a2a9b6; --faint:#7d8594; --line:#262d3a;
+      --accent:#7ea2ff; --accent-ink:#0b1020; --accent-soft:#1c2643;
+      --ok:#69d29c; --ok-soft:#14291f; --warn:#f2b860; --warn-soft:#33260f; --bad:#ff8f84; --bad-soft:#3a1916;
+      --shadow: none; color-scheme: dark;
     }
   }
-  * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
-  body { margin:0; font:16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  * { box-sizing: border-box; min-width: 0; }
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 80px; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Malayalam", sans-serif; overflow-x: clip; }
   a { color: var(--accent); }
-  code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--soft); padding: 1px 5px; border-radius: 5px; }
+  button { font: inherit; color: inherit; }
+  code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--soft); padding: 1px 6px; border-radius: 6px; }
+  svg { display:block; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 
-  .bar { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line);
-         padding: max(10px, env(safe-area-inset-top)) 16px 10px; }
-  .bar-in { max-width: 1040px; margin: 0 auto; display:flex; align-items:center; gap:10px; }
-  .logo { width:30px; height:30px; border-radius:9px; background:var(--accent); color:var(--accent-text); display:grid; place-items:center; font-weight:700; flex:none; }
-  .bar h1 { font-size:17px; margin:0; font-weight:650; }
-  .bar .tag { margin-left:auto; font-size:12px; color:var(--muted); white-space:nowrap; }
+  /* top bar */
+  .top { position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
+  .top-in { max-width: 980px; margin: 0 auto; display:flex; align-items:center; gap:10px; padding: 10px 16px; }
+  .logo { width:32px; height:32px; border-radius:10px; background: var(--accent); color: var(--accent-ink); display:grid; place-items:center; flex:none; }
+  .brand { font-weight: 700; font-size: 17px; letter-spacing: -.01em; }
+  .brand small { display:block; font-weight: 500; font-size: 12px; color: var(--muted); letter-spacing: 0; }
+  .icon-btn { margin-left:auto; display:inline-flex; align-items:center; gap:6px; height:40px; padding: 0 12px; border-radius: 12px; border:1px solid var(--line); background: var(--card); cursor:pointer; font-size: 14px; font-weight: 600; }
+  .icon-btn:hover { border-color: var(--faint); }
 
-  main { max-width: 1040px; margin: 0 auto; padding: 18px 16px calc(48px + env(safe-area-inset-bottom)); }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; margin-bottom: 16px; }
+  main { max-width: 980px; margin: 0 auto; padding: 18px 16px calc(90px + env(safe-area-inset-bottom)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); padding: 18px; margin-bottom: 14px; }
 
-  .search { display:flex; gap:10px; }
-  .search input { flex:1; min-width:0; font-size:17px; padding: 13px 14px; }
+  /* search */
+  .hero h1 { font-size: clamp(26px, 5vw, 36px); line-height: 1.1; letter-spacing: -.02em; margin: 6px 0 6px; }
+  .hero p.lead { margin: 0 0 16px; color: var(--muted); }
+  .search { display:flex; gap:8px; align-items: stretch; }
+  .field { position: relative; flex:1; }
+  .field svg { position:absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--faint); pointer-events:none; }
   input[type=text], input[type=search], input[type=number], textarea {
-    width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--text); font: inherit; font-size:16px; }
-  input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
-  textarea { min-height: 84px; font: 14px/1.5 ui-monospace, Menlo, monospace; resize: vertical; }
-  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; border:0; border-radius:10px; padding: 0 22px; min-height:48px;
-         background: var(--accent); color: var(--accent-text); font: 600 16px system-ui, sans-serif; cursor:pointer; text-decoration:none; white-space:nowrap; }
-  .btn:disabled { opacity:.6; cursor: progress; }
-  .btn.ghost { background: var(--soft); color: var(--text); min-height: 40px; padding: 0 14px; font-size: 14px; border: 1px solid var(--line); }
-  .opts { display:grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
-  label { display:block; font-size:13px; font-weight:600; margin: 0 0 5px; color: var(--muted); }
-  .hint { font-weight: 400; }
-  details.adv { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
-  details.adv > summary { cursor:pointer; font-weight:600; color: var(--accent); list-style: none; }
-  details.adv > summary::-webkit-details-marker { display:none; }
-  details.adv > summary::before { content:"▸ "; }
-  details.adv[open] > summary::before { content:"▾ "; }
-  .adv-grid { display:grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; margin-top: 12px; }
-  .adv-grid .wide { grid-column: 1 / -1; }
-  .check { display:flex; align-items:center; gap:8px; font-weight:500; color: var(--text); font-size:15px; margin:0; }
-  .check input { width:20px; height:20px; }
-  .err { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--bad-soft); color: var(--bad); }
-  .examples { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
-  .examples a { margin-right: 10px; }
+    width:100%; height: 48px; padding: 0 14px; border:1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); font: inherit; font-size: 16px; }
+  .field input { padding-left: 40px; height: 52px; font-size: 17px; }
+  textarea { height: auto; min-height: 92px; padding: 10px 12px; font: 14px/1.5 ui-monospace, Menlo, monospace; resize: vertical; }
+  input:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; border:1px solid transparent; border-radius: 12px; padding: 0 20px; height: 52px;
+         background: var(--accent); color: var(--accent-ink); font-weight: 650; font-size: 16px; cursor:pointer; text-decoration:none; white-space:nowrap; }
+  .btn:disabled { opacity:.65; cursor: progress; }
+  .btn.sec { background: var(--card); color: var(--ink); border-color: var(--line); height: 44px; padding: 0 14px; font-size: 14px; font-weight: 600; }
+  .btn.sec:hover { border-color: var(--faint); }
+  .btn.small { height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+  .row { display:flex; flex-wrap: wrap; gap: 8px; align-items:center; }
+  .opts-toggle { margin-top: 12px; }
+  .opts { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .opts[hidden] { display:none; }
+  .grid3 { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+  .grid2 { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; margin-top: 14px; }
+  .grid2 .wide { grid-column: 1 / -1; }
+  label { display:block; font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 6px; }
+  .hint { font-weight: 400; color: var(--faint); }
+  .check { display:flex; align-items:center; gap:10px; font-size:15px; color: var(--ink); font-weight: 500; margin: 0; }
+  .check input { width: 20px; height: 20px; accent-color: var(--accent); }
+  .sub { font-size: 13px; color: var(--faint); margin: 10px 0 0; }
+  .err { margin: 12px 0 0; padding: 11px 14px; border-radius: 12px; background: var(--bad-soft); color: var(--bad); font-weight: 500; }
+  .try { display:flex; flex-wrap:wrap; gap: 8px; margin-top: 14px; }
+  .pill { display:inline-flex; align-items:center; gap:6px; height: 32px; padding: 0 12px; border-radius: 999px; border:1px solid var(--line); background: var(--card); color: var(--ink); font-size: 13px; text-decoration:none; cursor:pointer; }
+  .pill:hover { border-color: var(--accent); }
+  .features { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; }
+  .feature { background: var(--card); border:1px solid var(--line); border-radius: var(--r); padding: 14px; }
+  .feature b { display:block; margin-bottom: 4px; }
+  .feature span { color: var(--muted); font-size: 14px; }
 
-  .summary { display:flex; flex-wrap:wrap; align-items:center; gap: 12px 26px; }
-  .stat b { display:block; font-size:26px; line-height:1.1; }
-  .stat span { font-size:13px; color: var(--muted); }
+  /* summary */
+  .summary { display:flex; flex-wrap:wrap; align-items:center; gap: 10px; }
+  .stat { display:inline-flex; align-items:baseline; gap:6px; padding: 8px 12px; border-radius: 12px; background: var(--soft); }
+  .stat b { font-size: 18px; }
+  .stat span { font-size: 13px; color: var(--muted); }
   .summary .dl { margin-left:auto; display:flex; gap:8px; }
-  .skipped { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
-  .skipped summary { cursor:pointer; font-weight:600; }
-  .skip-row { display:flex; gap:10px; align-items:flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
-  .skipped summary + .skip-row { border-top: 0; }
-  .skip-url { word-break: break-all; font-size: 14px; color: var(--muted); }
-  .badge { display:inline-block; font-size:12px; font-weight:600; padding: 2px 8px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); flex:none; }
+  details.skipped { margin-top: 12px; }
+  details.skipped > summary { cursor:pointer; font-weight:600; font-size: 14px; color: var(--muted); }
+  .skip { display:flex; gap:10px; align-items:flex-start; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  details.skipped > summary + .skip { margin-top: 8px; }
+  .skip .u { color: var(--faint); overflow-wrap: anywhere; font-size: 13px; }
+  .badge { display:inline-block; font-size:12px; font-weight:650; padding: 2px 9px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); flex:none; }
   .badge.bad { background: var(--bad-soft); color: var(--bad); }
   .badge.ok { background: var(--ok-soft); color: var(--ok); }
+  .badge.info { background: var(--accent-soft); color: var(--accent); }
 
-  .page h2 { font-size: 19px; margin: 0 0 4px; line-height: 1.3; }
-  .page .url { font-size: 14px; word-break: break-all; }
-  .page .url a { color: var(--muted); }
-  .chips { display:flex; flex-wrap:wrap; gap:6px; margin: 10px 0 0; }
-  .chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--soft); color: var(--muted); }
-  .desc { margin: 10px 0 0; color: var(--muted); }
-  .note { margin: 10px 0 0; font-size: 13px; display:flex; gap:8px; align-items:baseline; }
+  /* page card */
+  .page { padding: 0; overflow: hidden; }
+  .page-head { padding: 18px 18px 0; }
+  .page-head h2 { font-size: 20px; line-height: 1.3; letter-spacing: -.01em; margin: 0 0 8px; }
+  .meta { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .chip { display:inline-flex; align-items:center; gap:5px; font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--soft); color: var(--muted); text-decoration:none; max-width: 100%; }
+  a.chip:hover { color: var(--accent); }
+  .chip .t { overflow:hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .desc { margin: 10px 0 0; color: var(--muted); font-size: 15px; }
+  .note { margin: 10px 0 0; font-size: 13px; display:flex; gap:8px; align-items:baseline; color: var(--muted); }
 
-  .tabs { display:flex; gap: 2px; margin: 14px -18px 0; padding: 0 18px; border-bottom: 1px solid var(--line); overflow-x:auto; scrollbar-width:none; }
+  .tabs { display:flex; gap: 4px; margin-top: 14px; padding: 0 12px; border-bottom: 1px solid var(--line); overflow-x:auto; scrollbar-width:none; position: sticky; top: calc(53px + env(safe-area-inset-top)); background: var(--card); z-index: 5; }
   .tabs::-webkit-scrollbar { display:none; }
-  .tab { flex:none; border:0; background:none; color: var(--muted); font: 600 14px system-ui, sans-serif; padding: 11px 12px; cursor:pointer; border-bottom: 2px solid transparent; margin-bottom:-1px; }
-  .tab[aria-selected=true] { color: var(--text); border-bottom-color: var(--accent); }
-  .tab .n { font-weight: 500; color: var(--muted); margin-left: 4px; font-size: 12px; }
-  .panel { padding-top: 14px; }
+  .tab { flex:none; border:0; background:none; color: var(--muted); font-weight: 600; font-size: 14px; padding: 12px 10px; cursor:pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tab[aria-selected=true] { color: var(--ink); border-bottom-color: var(--accent); }
+  .tab .n { display:inline-block; margin-left: 5px; padding: 0 6px; border-radius: 999px; background: var(--soft); color: var(--muted); font-size: 11px; line-height: 18px; font-weight: 600; }
+  .panel { padding: 16px 18px 18px; }
   .panel[hidden] { display:none; }
-  .toolbar { display:flex; gap:8px; align-items:center; margin-bottom: 10px; }
-  .toolbar input { flex:1; min-width: 0; padding: 9px 12px; font-size: 16px; }
-  .help { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+  .tools { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom: 14px; }
+  .tools .grow { flex:1; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius: 10px; overflow:hidden; }
+  .seg button { border:0; background: var(--card); height: 36px; padding: 0 12px; font-size: 13px; font-weight: 600; cursor:pointer; color: var(--muted); }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); }
+  .help { font-size: 13px; color: var(--faint); margin: 12px 0 0; }
+  .empty { text-align:center; color: var(--muted); padding: 30px 10px; margin: 0; }
 
-  .reader { max-width: 70ch; font: 17px/1.75 Georgia, "Iowan Old Style", "Noto Serif", "Noto Serif Malayalam", serif; overflow-wrap: anywhere; }
-  .reader p { margin: 0 0 1em; white-space: pre-line; }
-  .reader .r-h { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 700; line-height: 1.3; margin: 1.4em 0 .5em; }
-  .reader .r-h:first-child { margin-top: .2em; }
-  .reader .r-h1 { font-size: 1.5em; } .reader .r-h2 { font-size: 1.3em; } .reader .r-h3 { font-size: 1.15em; }
-  .reader .r-h4, .reader .r-h5, .reader .r-h6 { font-size: 1em; }
-  .reader ul.r-list { margin: 0 0 1em; padding-left: 1.3em; }
-  .reader ul.r-list li { margin: .25em 0; white-space: pre-line; }
+  /* reader */
+  .reader { --rs: 18px; max-width: 68ch; margin: 0 auto; font-size: var(--rs); line-height: 1.75; font-family: Charter, "Iowan Old Style", Georgia, "Noto Serif", "Noto Serif Malayalam", serif; overflow-wrap: anywhere; }
+  .reader p { margin: 0 0 1.05em; white-space: pre-line; }
+  .reader .r-h { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 700; line-height: 1.3; letter-spacing: -.01em; margin: 1.5em 0 .55em; }
+  .reader .r-h:first-child { margin-top: 0; }
+  .reader .r-h1 { font-size: 1.45em; } .reader .r-h2 { font-size: 1.28em; } .reader .r-h3 { font-size: 1.12em; } .reader .r-h4, .reader .r-h5, .reader .r-h6 { font-size: 1em; }
+  .reader ul.r-list { margin: 0 0 1.05em; padding-left: 1.3em; }
+  .reader ul.r-list li { margin: .3em 0; white-space: pre-line; }
   .reader ul.r-list li.num { list-style: none; margin-left: -1.3em; }
-  .reader blockquote { margin: 0 0 1em; padding: .2em 0 .2em 1em; border-left: 3px solid var(--line); color: var(--muted); font-style: italic; }
-  .reader pre { white-space: pre-wrap; background: var(--soft); padding: 12px; border-radius: 8px; font: 14px/1.5 ui-monospace, Menlo, monospace; }
-  .reader a.scrape-link { color: var(--accent); }
-  .text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 62vh; overflow-y:auto; background: var(--soft); padding: 14px; border-radius: 10px; font-size: 15px; line-height: 1.7; }
-  a.scrape-link { text-decoration: underline; text-underline-offset: 2px; }
-  a.ext { text-decoration:none; color: var(--muted); font-size: 13px; padding: 2px 5px; margin-right: 2px; border-radius: 5px; }
-  a.ext:hover { background: var(--line); }
+  .reader blockquote { margin: 0 0 1.05em; padding: .1em 0 .1em 1em; border-left: 3px solid var(--accent); color: var(--muted); font-style: italic; }
+  .reader pre { white-space: pre-wrap; background: var(--soft); padding: 12px 14px; border-radius: 10px; font: 14px/1.55 ui-monospace, Menlo, monospace; }
+  .reader a.scrape-link { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+  .reader a.scrape-link:hover { text-decoration-color: var(--accent); }
 
-  .pager { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin: 4px 0 14px; }
-  .reader + .pager, .pager:last-of-type { margin: 18px 0 4px; }
-  .pg { display:inline-grid; place-items:center; min-width:40px; height:40px; padding: 0 10px; border-radius:10px;
-        border:1px solid var(--line); background: var(--card); color: var(--text); text-decoration:none; font: 600 15px system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-  .pg:hover { border-color: var(--accent); }
-  .pg-on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  /* page bar */
+  .pager { display:flex; flex-wrap:wrap; align-items:center; gap:6px; max-width: 68ch; margin: 0 auto 18px; }
+  .pager.bottom { margin: 22px auto 0; padding-top: 16px; border-top: 1px solid var(--line); }
+  .pg { display:inline-grid; place-items:center; min-width: 42px; height: 42px; padding: 0 10px; border-radius: 12px; border:1px solid var(--line); background: var(--card); color: var(--ink); text-decoration:none; font-weight: 650; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .pg:hover { border-color: var(--accent); color: var(--accent); }
+  .pg-on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
   .pg-wide { padding: 0 14px; }
-  .pg-next { margin-left: auto; background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-  .pg-status { width:100%; text-align:right; font-size:12px; color: var(--muted); min-height: 1em; }
-  .linklist { list-style:none; margin:0; padding:0; max-height: 62vh; overflow:auto; }
-  .linklist li { padding: 10px 2px; border-top: 1px solid var(--line); display:flex; gap: 8px; align-items: center; }
-  .linklist li:first-child { border-top: 0; }
-  .linklist li[hidden] { display:none; }
-  .linklist .ln { flex:none; min-width: 2.2em; text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .linklist .lt { flex:1; min-width:0; }
-  .linklist .lu { display:block; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+  .pg-next { margin-left: auto; background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .pg-next:hover { color: var(--accent-ink); filter: brightness(1.05); }
+  .pg-status { flex-basis: 100%; text-align: right; font-size: 12px; color: var(--faint); min-height: 1.2em; }
+  .pg-status.ready { color: var(--ok); }
 
-  .imgs { display:grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
-  .imgs a { display:block; text-decoration:none; color: var(--muted); font-size: 12px; min-width:0; }
-  .imgs img { width:100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: var(--soft); display:block; }
-  .imgs span { display:block; margin-top: 4px; overflow:hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* links */
+  .links { list-style:none; margin: 0; padding: 0; }
+  .links li { display:flex; align-items:center; gap: 12px; padding: 10px 4px; border-top: 1px solid var(--line); }
+  .links li:first-child { border-top: 0; }
+  .links li[hidden] { display:none; }
+  .av { width: 34px; height: 34px; border-radius: 10px; display:grid; place-items:center; flex:none; font-weight: 700; font-size: 14px; text-transform: uppercase; background: var(--soft); color: var(--muted); }
+  .av.here { background: var(--accent-soft); color: var(--accent); }
+  .lk { flex:1; min-width:0; text-decoration:none; color: var(--ink); }
+  .lk:hover .lt { color: var(--accent); }
+  .lt { display:block; font-weight: 600; font-size: 15px; overflow:hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lu { display:block; font-size: 12px; color: var(--faint); overflow:hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lu b { font-weight: 600; color: var(--muted); }
+  .ln { flex:none; width: 2.2em; text-align:right; font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .act { flex:none; width: 36px; height: 36px; display:grid; place-items:center; border-radius: 10px; border:1px solid var(--line); background: var(--card); color: var(--muted); cursor:pointer; text-decoration:none; }
+  .act:hover { color: var(--accent); border-color: var(--accent); }
 
-  .tablewrap { overflow-x:auto; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 14px; }
+  /* images, tables */
+  .imgs { display:grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .imgs a { display:block; text-decoration:none; color: var(--muted); font-size: 12px; }
+  .imgs img { width:100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: var(--soft); display:block; border: 1px solid var(--line); }
+  .imgs span { display:block; margin-top: 5px; overflow:hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tablewrap { overflow-x:auto; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 14px; }
   table { border-collapse: collapse; width: 100%; font-size: 14px; }
-  th, td { text-align:left; padding: 9px 11px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { background: var(--soft); font-weight: 600; white-space: nowrap; }
-  tbody tr:last-child td, table > tr:last-child td { border-bottom: 0; }
+  th, td { text-align:left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--soft); font-weight: 650; white-space: nowrap; font-size: 13px; color: var(--muted); }
+  tbody tr:last-child td, table > tr:last-child > * { border-bottom: 0; }
   td a { overflow-wrap: anywhere; }
+  .heads li { display:flex; gap: 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); list-style: none; }
+  .heads { margin: 0; padding: 0; }
+  .heads li:first-child { border-top: 0; }
 
-  .loading { position: fixed; inset: 0; display:none; place-items:center; background: rgba(0,0,0,.25); z-index: 50; padding: 20px; }
+  /* phone page bar */
+  .dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display:none; gap: 8px; align-items:center; padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+          background: var(--card); border-top: 1px solid var(--line); }
+  .dock .pg { flex: 1; height: 46px; }
+  .dock .mid { flex: none; font-size: 13px; color: var(--muted); padding: 0 6px; text-align:center; }
+
+  /* loading */
+  .loading { position: fixed; inset: 0; display:none; place-items:center; background: rgba(8,10,16,.35); z-index: 60; padding: 20px; }
   .loading.on { display:grid; }
-  .loading .box { background: var(--card); border:1px solid var(--line); border-radius: var(--radius); padding: 22px 26px; text-align:center; max-width: 340px; }
-  .spinner { width:34px; height:34px; border-radius:50%; border:3px solid var(--line); border-top-color: var(--accent); margin: 0 auto 12px; animation: spin .8s linear infinite; }
+  .loading .box { background: var(--card); color: var(--ink); border:1px solid var(--line); border-radius: var(--r); padding: 22px 26px; text-align:center; max-width: 340px; }
+  .spinner { width:36px; height:36px; border-radius:50%; border:3px solid var(--line); border-top-color: var(--accent); margin: 0 auto 12px; animation: spin .8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 9px 16px; border-radius: 999px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events:none; }
+  .toast { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 999px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events:none; z-index: 70; }
   .toast.on { opacity: 1; }
-  .empty { text-align:center; color: var(--muted); padding: 26px 10px; margin:0; }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } .toast { transition: none; } }
 
   @media (max-width: 640px) {
-    body { font-size: 15px; }
-    main { padding: 12px 10px calc(40px + env(safe-area-inset-bottom)); }
-    .card { padding: 14px; border-radius: 12px; margin-bottom: 12px; }
-    .tabs { margin: 12px -14px 0; padding: 0 10px; }
+    main { padding: 12px 10px calc(96px + env(safe-area-inset-bottom)); }
+    .top-in { padding: 8px 12px; }
+    .brand small { display:none; }
+    .card { padding: 14px; border-radius: 14px; margin-bottom: 12px; }
+    .page { padding: 0; }
+    .page-head { padding: 14px 14px 0; }
+    .page-head h2 { font-size: 18px; }
+    .panel { padding: 14px; }
+    .tabs { padding: 0 6px; top: calc(49px + env(safe-area-inset-top)); }
     .search { flex-direction: column; }
     .search .btn { width: 100%; }
-    .opts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-    .opts label { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .adv-grid { grid-template-columns: 1fr; }
-    .bar .tag { display:none; }
-    .summary { gap: 10px 22px; }
+    .grid3 { gap: 8px; }
+    .grid3 label { font-size: 12px; white-space: nowrap; overflow:hidden; text-overflow: ellipsis; }
+    .grid2 { grid-template-columns: 1fr; }
+    .features { grid-template-columns: 1fr; }
     .summary .dl { margin-left: 0; width: 100%; }
     .summary .dl .btn { flex: 1; }
-    .page h2 { font-size: 17px; }
-    .reader { font-size: 16px; line-height: 1.7; }
-    .imgs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .reader { --rs: 17px; line-height: 1.72; }
+    .pager.top { display:none; }
+    .dock { display:flex; }
+    .imgs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .links li { gap: 10px; }
+    .ln { display:none; }
     table.items thead { display:none; }
     table.items, table.items tbody, table.items tr, table.items td { display:block; width:100%; }
     table.items tr { border-bottom: 1px solid var(--line); padding: 8px 0; }
     table.items tr:last-child { border-bottom: 0; }
     table.items td { border:0; padding: 3px 12px; }
-    table.items td::before { content: attr(data-label); display:block; font-size: 12px; font-weight: 600; color: var(--muted); }
+    table.items td::before { content: attr(data-label); display:block; font-size: 12px; font-weight: 650; color: var(--faint); }
   }
 </style>
 </head>
 <body>
-{% macro pager(p, run_id, prefetch=False) %}
+{% macro pager(p, run_id, where, prefetch=False) %}
   {% set pg = p.get('pagination') or {} %}
   {% if pg.get('pages') or pg.get('next') or pg.get('prev') %}
-  <nav class="pager" aria-label="Pages">
+  <nav class="pager {{ where }}" aria-label="Pages">
     {% if pg.prev %}<a class="pg pg-wide scrape-link" href="{{ pg.prev|scrape_url(run_id) }}">‹ Prev</a>{% endif %}
     {% for it in pg.get('pages', []) %}
       {% if it.current %}<span class="pg pg-on" aria-current="page">{{ it.label }}</span>
@@ -193,32 +256,53 @@
   </nav>
   {% endif %}
 {% endmacro %}
-<header class="bar"><div class="bar-in">
-  <div class="logo" aria-hidden="true">S</div>
-  <h1>General Scraper</h1>
-  <span class="tag">Follows robots.txt · skips sign-in pages and CAPTCHAs</span>
+
+<header class="top"><div class="top-in">
+  <a class="logo" href="/" aria-label="New scrape">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h10M4 17h7"/><circle cx="18" cy="16" r="3"/><path d="m20.2 18.2 1.8 1.8"/></svg>
+  </a>
+  <div class="brand">General Scraper<small>Follows robots.txt · skips sign-in pages and CAPTCHAs</small></div>
+  <button class="icon-btn" type="button" id="theme" aria-label="Change theme">
+    <svg id="theme-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg>
+    <span id="theme-label">Auto</span>
+  </button>
 </div></header>
 
 <main>
-  <form method="post" action="/" class="card" id="scrape-form">
+  <form method="post" action="/" class="card {% if not result %}hero{% endif %}" id="scrape-form">
+    {% if not result %}
+      <h1>Read any public page, cleanly.</h1>
+      <p class="lead">Paste an address. You get its text laid out for reading, every link, images, tables, and downloads as JSON or CSV.</p>
+    {% endif %}
     <div class="search">
-      <input type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false"
-             id="url" name="url" placeholder="Paste a page address" value="{{ form.get('url','') }}" required aria-label="Page address">
-      <button class="btn" type="submit" id="go">Scrape</button>
+      <div class="field">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        <input type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"
+               id="url" name="url" placeholder="Paste a page address" value="{{ form.get('url','') }}" required aria-label="Page address">
+      </div>
+      <button class="btn" type="submit" id="go">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        Scrape
+      </button>
     </div>
-
-    <div class="opts">
-      <div><label for="depth">Link depth</label>
-        <input type="number" inputmode="numeric" id="depth" name="depth" min="0" max="{{ ui_max_depth }}" value="{{ form.get('depth', 0) }}"></div>
-      <div><label for="max_pages">Max pages</label>
-        <input type="number" inputmode="numeric" id="max_pages" name="max_pages" min="1" max="{{ ui_max_pages }}" value="{{ form.get('max_pages', 10) }}"></div>
-      <div><label for="delay">Delay (sec)</label>
-        <input type="number" inputmode="decimal" id="delay" name="delay" step="0.5" min="0.5" value="{{ form.get('delay', 1) }}"></div>
+    {% set adv_open = form.get('item') or form.get('fields') or form.get('follow') or form.get('url_contains') %}
+    <div class="row opts-toggle">
+      <button class="btn sec small" type="button" id="opts-btn" aria-expanded="{{ 'true' if adv_open else 'false' }}" aria-controls="opts">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+        Options
+      </button>
+      <span class="sub" style="margin:0">Depth {{ form.get('depth', 0) }} · up to {{ form.get('max_pages', 10) }} pages · {{ form.get('delay', 1) }}s between requests</span>
     </div>
-
-    <details class="adv" {% if form.get('item') or form.get('fields') or form.get('follow') or form.get('url_contains') %}open{% endif %}>
-      <summary>Pick exactly what to collect</summary>
-      <div class="adv-grid">
+    <div class="opts" id="opts" {% if not adv_open %}hidden{% endif %}>
+      <div class="grid3">
+        <div><label for="depth">Link depth</label>
+          <input type="number" inputmode="numeric" id="depth" name="depth" min="0" max="{{ ui_max_depth }}" value="{{ form.get('depth', 0) }}"></div>
+        <div><label for="max_pages">Max pages</label>
+          <input type="number" inputmode="numeric" id="max_pages" name="max_pages" min="1" max="{{ ui_max_pages }}" value="{{ form.get('max_pages', 10) }}"></div>
+        <div><label for="delay">Delay (sec)</label>
+          <input type="number" inputmode="decimal" id="delay" name="delay" step="0.5" min="0.5" value="{{ form.get('delay', 1) }}"></div>
+      </div>
+      <div class="grid2">
         <div class="wide"><label for="item">Repeat for each element <span class="hint">CSS, e.g. <code>div.quote</code></span></label>
           <input type="text" id="item" name="item" autocapitalize="off" spellcheck="false" value="{{ form.get('item','') }}"></div>
         <div class="wide"><label for="fields">Fields, one per line <span class="hint"><code>name=css</code> or <code>name=css@attr</code></span></label>
@@ -231,31 +315,43 @@
           <input type="text" id="contact" name="contact" autocapitalize="off" value="{{ form.get('contact','') }}"></div>
         <div class="wide"><label class="check"><input type="checkbox" name="any_domain" {% if form.get('any_domain') %}checked{% endif %}> Also follow links to other sites</label></div>
       </div>
-    </details>
+    </div>
     {% if error %}<p class="err">{{ error }}</p>{% endif %}
     {% if not result %}
-    <p class="examples">Try: <a href="#" data-example="https://quotes.toscrape.com/">quotes.toscrape.com</a> <a href="#" data-example="https://books.toscrape.com/">books.toscrape.com</a></p>
+    <div class="try">
+      <span class="sub" style="margin:0;align-self:center">Try:</span>
+      <button class="pill" type="button" data-example="https://quotes.toscrape.com/">quotes.toscrape.com</button>
+      <button class="pill" type="button" data-example="https://books.toscrape.com/">books.toscrape.com</button>
+    </div>
     {% endif %}
   </form>
+
+  {% if not result %}
+  <section class="features">
+    <div class="feature"><b>Made for reading</b><span>Headings, paragraphs and lists in page order, with page numbers and a Next button.</span></div>
+    <div class="feature"><b>Tap any link</b><span>Links scrape the next page right here, and the next page loads ahead of time.</span></div>
+    <div class="feature"><b>Polite and private</b><span>Follows each site's rules, and your tab and history never show what you read.</span></div>
+  </section>
+  {% endif %}
 
   {% if result %}
   <section class="card">
     <div class="summary">
-      <div class="stat"><b>{{ result.page_count }}</b><span>{{ 'page' if result.page_count == 1 else 'pages' }} scraped</span></div>
-      {% if result.item_count is not none %}<div class="stat"><b>{{ result.item_count }}</b><span>items</span></div>{% endif %}
-      <div class="stat"><b>{{ result.skipped|length }}</b><span>skipped</span></div>
+      <span class="stat"><b>{{ result.page_count }}</b><span>{{ 'page' if result.page_count == 1 else 'pages' }}</span></span>
+      {% if result.item_count is not none %}<span class="stat"><b>{{ result.item_count }}</b><span>items</span></span>{% endif %}
+      {% if result.skipped %}<span class="stat"><b>{{ result.skipped|length }}</b><span>skipped</span></span>{% endif %}
       <div class="dl">
-        <a class="btn ghost" href="/download/{{ run_id }}.json">⤓ JSON</a>
-        <a class="btn ghost" href="/download/{{ run_id }}.csv">⤓ CSV</a>
+        <a class="btn sec" href="/download/{{ run_id }}.json"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>JSON</a>
+        <a class="btn sec" href="/download/{{ run_id }}.csv"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>CSV</a>
       </div>
     </div>
     {% if result.skipped %}
     <details class="skipped" {% if result.page_count == 0 %}open{% endif %}>
       <summary>Why {{ result.skipped|length }} {{ 'page was' if result.skipped|length == 1 else 'pages were' }} skipped</summary>
       {% for s in result.skipped %}
-        <div class="skip-row">
+        <div class="skip">
           <span class="badge {% if s.error %}bad{% endif %}">{{ 'Error' if s.error else 'Skipped' }}</span>
-          <div style="min-width:0"><div>{{ s.skipped or s.error }}</div><div class="skip-url">{{ s.url }}</div></div>
+          <div><div>{{ s.skipped or s.error }}</div><div class="u">{{ s.url }}</div></div>
         </div>
       {% endfor %}
     </details>
@@ -264,18 +360,23 @@
 
   {% for p in result.pages %}
   {% set pid = 'p' ~ loop.index %}
+  {% set first = loop.first %}
   {% set has_items = p.get('items') %}
   {% set has_fields = p.get('fields') %}
-  <article class="card page">
-    <h2>{{ p.title or '(no title)' }}</h2>
-    <div class="url"><a href="{{ p.url }}" rel="noopener noreferrer" target="_blank">{{ p.url }} ↗</a></div>
-    <div class="chips">
-      <span class="chip">{{ p.word_count }} words</span>
-      {% if p.depth %}<span class="chip">depth {{ p.depth }}</span>{% endif %}
-      {% if p.language %}<span class="chip">{{ p.language }}</span>{% endif %}
+  {% set here = p.url|host %}
+  <article class="card page" id="{{ pid }}">
+    <div class="page-head">
+      <h2>{{ p.title or '(no title)' }}</h2>
+      <div class="meta">
+        <a class="chip" href="{{ p.url }}" target="_blank" rel="noopener noreferrer" title="Open the original page">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>
+          <span class="t">{{ here }}</span></a>
+        <span class="chip">{{ p.word_count }} words</span>
+        {% if p.depth %}<span class="chip">depth {{ p.depth }}</span>{% endif %}
+      </div>
+      {% if p.description %}<p class="desc">{{ p.description }}</p>{% endif %}
+      {% for n in p.get('notes', []) %}<p class="note"><span class="badge info">Note</span><span>{{ n }}</span></p>{% endfor %}
     </div>
-    {% if p.description %}<p class="desc">{{ p.description }}</p>{% endif %}
-    {% for n in p.get('notes', []) %}<p class="note"><span class="badge">Note</span><span>{{ n }}</span></p>{% endfor %}
 
     <div class="tabs" role="tablist">
       {% if has_items %}<button class="tab" type="button" role="tab" aria-selected="true" data-tab="{{ pid }}-items">Items<span class="n">{{ p['items']|length }}</span></button>{% endif %}
@@ -283,8 +384,8 @@
       <button class="tab" type="button" role="tab" aria-selected="{{ 'false' if has_items or has_fields else 'true' }}" data-tab="{{ pid }}-text">Text</button>
       <button class="tab" type="button" role="tab" aria-selected="false" data-tab="{{ pid }}-links">Links<span class="n">{{ p.links|length }}</span></button>
       <button class="tab" type="button" role="tab" aria-selected="false" data-tab="{{ pid }}-images">Images<span class="n">{{ p.images|length }}</span></button>
-      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="{{ pid }}-tables">Tables<span class="n">{{ p.tables|length }}</span></button>
-      {% if p.headings %}<button class="tab" type="button" role="tab" aria-selected="false" data-tab="{{ pid }}-headings">Headings<span class="n">{{ p.headings|length }}</span></button>{% endif %}
+      {% if p.tables %}<button class="tab" type="button" role="tab" aria-selected="false" data-tab="{{ pid }}-tables">Tables<span class="n">{{ p.tables|length }}</span></button>{% endif %}
+      {% if p.headings %}<button class="tab" type="button" role="tab" aria-selected="false" data-tab="{{ pid }}-headings">Outline<span class="n">{{ p.headings|length }}</span></button>{% endif %}
     </div>
 
     {% if has_items %}
@@ -300,30 +401,56 @@
 
     {% if has_fields %}
     <div class="panel" id="{{ pid }}-fields" {% if has_items %}hidden{% endif %}>
-      <div class="tablewrap"><table>{% for name, vals in p.fields.items() %}<tr><th>{{ name }}</th><td>{% if vals %}{{ vals[:30]|join(' · ') }}{% else %}<span style="color:var(--muted)">nothing matched</span>{% endif %}</td></tr>{% endfor %}</table></div>
+      <div class="tablewrap"><table>{% for name, vals in p.fields.items() %}<tr><th>{{ name }}</th><td>{% if vals %}{{ vals[:30]|join(' · ') }}{% else %}<span style="color:var(--faint)">nothing matched</span>{% endif %}</td></tr>{% endfor %}</table></div>
     </div>
     {% endif %}
 
     <div class="panel" id="{{ pid }}-text" {% if has_items or has_fields %}hidden{% endif %}>
-      <div class="toolbar"><button class="btn ghost" type="button" data-copy="{{ pid }}-plain">Copy text</button></div>
-      {{ pager(p, run_id) }}
+      <div class="tools">
+        <div class="seg" role="group" aria-label="Text size">
+          <button type="button" data-size="-1" aria-label="Smaller text">A−</button>
+          <button type="button" data-size="1" aria-label="Larger text">A+</button>
+        </div>
+        <span class="grow"></span>
+        <button class="btn sec small" type="button" data-copy="{{ pid }}-plain">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+          Copy text</button>
+      </div>
+      {{ pager(p, run_id, 'top') }}
       <div class="reader">{% if p.get('blocks') %}{{ p.blocks[:600]|reader(run_id) }}{% else %}<p>{{ p.text }}</p>{% endif %}</div>
       {% if p.get('blocks') and p.blocks|length > 600 %}<p class="help">Showing the first 600 blocks. The downloads have the whole text.</p>{% endif %}
-      {{ pager(p, run_id, prefetch=loop.first) }}
+      {{ pager(p, run_id, 'bottom', prefetch=first) }}
       <textarea id="{{ pid }}-plain" hidden>{{ p.text }}</textarea>
-      <p class="help">Tap a link to scrape that page here. ↗ opens the original page.</p>
     </div>
 
     <div class="panel" id="{{ pid }}-links" hidden>
       {% if p.links %}
-      <div class="toolbar"><input type="search" placeholder="Filter links" data-filter="{{ pid }}-linklist" aria-label="Filter links"></div>
-      <ul class="linklist" id="{{ pid }}-linklist">
+      <div class="tools">
+        <input class="grow" type="search" placeholder="Search links" data-filter="{{ pid }}-links-list" aria-label="Search links" style="height:40px">
+        <div class="seg" role="group" aria-label="Which links" data-scope="{{ pid }}-links-list">
+          <button type="button" aria-pressed="true" data-show="all">All</button>
+          <button type="button" aria-pressed="false" data-show="here">This site</button>
+          <button type="button" aria-pressed="false" data-show="other">Other sites</button>
+        </div>
+      </div>
+      <ul class="links" id="{{ pid }}-links-list">
         {% for l in p.links[:500] %}
-        <li><span class="ln">{{ loop.index }}</span><div class="lt"><a class="scrape-link" href="{{ l.url|scrape_url(run_id) }}">{{ l.text or l.url }}</a><span class="lu">{{ l.url }}</span></div>
-            <a class="ext" href="{{ l.url }}" target="_blank" rel="noopener noreferrer" title="Open the original page">↗</a></li>
+        {% set h = l.url|host %}
+        <li data-site="{{ 'here' if h == here else 'other' }}">
+          <span class="ln">{{ loop.index }}</span>
+          <span class="av {{ 'here' if h == here }}" aria-hidden="true">{{ (h or '?')[:1] }}</span>
+          <a class="lk scrape-link" href="{{ l.url|scrape_url(run_id) }}" title="Scrape this page here">
+            <span class="lt">{{ l.text or (l.url|path) }}</span>
+            <span class="lu">{% if h != here %}<b>{{ h }}</b> {% endif %}{{ l.url|path }}</span>
+          </a>
+          <button class="act" type="button" data-copy-url="{{ l.url }}" aria-label="Copy link address" title="Copy link address">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
+          <a class="act" href="{{ l.url }}" target="_blank" rel="noopener noreferrer" aria-label="Open the original page" title="Open the original page">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg></a>
+        </li>
         {% endfor %}
       </ul>
-      <p class="help">In the order they appear on the page. Tap a link to scrape that page here.</p>
+      <p class="help">In the order they appear on the page. Tap a link to scrape it here.</p>
       {% else %}<p class="empty">No links on this page.</p>{% endif %}
     </div>
 
@@ -338,22 +465,34 @@
       {% else %}<p class="empty">No images on this page.</p>{% endif %}
     </div>
 
+    {% if p.tables %}
     <div class="panel" id="{{ pid }}-tables" hidden>
       {% for t in p.tables %}
       <div class="tablewrap"><table>
         {% if t.headers %}<thead><tr>{% for h in t.headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>{% endif %}
         <tbody>{% for row in t.rows[:200] %}<tr>{% for c in row %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody>
       </table></div>
-      {% else %}<p class="empty">No tables on this page.</p>{% endfor %}
+      {% endfor %}
     </div>
+    {% endif %}
 
     {% if p.headings %}
     <div class="panel" id="{{ pid }}-headings" hidden>
-      <ul class="linklist">{% for h in p.headings %}<li style="padding-left: {{ (h.level - 1) * 16 }}px"><span class="badge ok">H{{ h.level }}</span> {{ h.text }}</li>{% endfor %}</ul>
+      <ul class="heads">{% for h in p.headings %}<li style="padding-left: {{ (h.level - 1) * 18 }}px"><span class="badge info">H{{ h.level }}</span><span>{{ h.text }}</span></li>{% endfor %}</ul>
     </div>
     {% endif %}
   </article>
   {% endfor %}
+
+  {% set pg0 = (result.pages[0].get('pagination') if result.pages else none) or {} %}
+  {% if pg0.get('next') or pg0.get('prev') %}
+  {% set cur = (pg0.get('pages', [])|selectattr('current')|list) %}
+  <nav class="dock" aria-label="Pages">
+    {% if pg0.prev %}<a class="pg scrape-link" href="{{ pg0.prev|scrape_url(run_id) }}">‹ Prev</a>{% else %}<span class="pg" style="opacity:.4">‹ Prev</span>{% endif %}
+    {% if cur %}<span class="mid">Page {{ cur[0].label }}</span>{% endif %}
+    {% if pg0.next %}<a class="pg pg-next scrape-link" href="{{ pg0.next|scrape_url(run_id) }}" style="margin:0">Next ›</a>{% else %}<span class="pg" style="opacity:.4">Next ›</span>{% endif %}
+  </nav>
+  {% endif %}
   {% endif %}
 </main>
 
@@ -362,53 +501,112 @@
   <div><b>Scraping…</b></div>
   <div style="font-size:14px;color:var(--muted)">It waits between requests to be polite, so this can take a little while.</div>
 </div></div>
-<div class="toast" id="toast">Copied</div>
+<div class="toast" id="toast" role="status" aria-live="polite">Copied</div>
 
 <script>
-  document.querySelectorAll('.page').forEach(function (card) {
-    card.querySelectorAll('.tab').forEach(function (tab) {
-      tab.addEventListener('click', function () {
-        card.querySelectorAll('.tab').forEach(function (t) { t.setAttribute('aria-selected', t === tab ? 'true' : 'false'); });
-        card.querySelectorAll('.panel').forEach(function (p) { p.hidden = p.id !== tab.dataset.tab; });
+{
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} },
+  };
+
+  // Theme: Auto (follows the device), Light or Dark
+  const icons = {
+    auto: '<circle cx="12" cy="12" r="8"/><path d="M12 4v16" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',
+    light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    dark: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  };
+  const names = { auto: 'Auto', light: 'Light', dark: 'Dark' };
+  function showTheme(t) {
+    if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+    $('#theme-icon').innerHTML = icons[t];
+    $('#theme-label').textContent = names[t];
+  }
+  let theme = store.get('gs-theme') || 'auto';
+  showTheme(theme);
+  $('#theme').addEventListener('click', () => {
+    theme = theme === 'auto' ? 'light' : theme === 'light' ? 'dark' : 'auto';
+    store.set('gs-theme', theme === 'auto' ? null : theme);
+    showTheme(theme);
+  });
+
+  // Options panel
+  const optsBtn = $('#opts-btn'), opts = $('#opts');
+  optsBtn.addEventListener('click', () => {
+    const open = opts.hidden;
+    opts.hidden = !open;
+    optsBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+
+  // Tabs, remembered per kind of tab
+  $$('.page').forEach(card => {
+    const tabs = $$('.tab', card);
+    const pick = tab => {
+      tabs.forEach(t => t.setAttribute('aria-selected', t === tab ? 'true' : 'false'));
+      $$('.panel', card).forEach(p => { p.hidden = p.id !== tab.dataset.tab; });
+    };
+    tabs.forEach(tab => tab.addEventListener('click', () => pick(tab)));
+  });
+
+  // Busy overlay while a scrape runs
+  const loading = $('#loading');
+  const busy = () => { loading.classList.add('on'); const b = $('#go'); if (b) b.disabled = true; };
+  $('#scrape-form').addEventListener('submit', busy);
+  $$('a.scrape-link').forEach(a => a.addEventListener('click', e => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey) busy(); }));
+  addEventListener('pageshow', () => { loading.classList.remove('on'); const b = $('#go'); if (b) b.disabled = false; });
+
+  // Example addresses
+  $$('[data-example]').forEach(b => b.addEventListener('click', () => { const u = $('#url'); u.value = b.dataset.example; u.focus(); }));
+
+  // Copy
+  const toast = $('#toast');
+  const say = msg => { toast.textContent = msg; toast.classList.add('on'); setTimeout(() => toast.classList.remove('on'), 1400); };
+  const copy = (text, msg) => { if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => say(msg), () => {}); };
+  $$('[data-copy]').forEach(b => b.addEventListener('click', () => copy($('#' + b.dataset.copy).value, 'Text copied')));
+  $$('[data-copy-url]').forEach(b => b.addEventListener('click', () => copy(b.dataset.copyUrl, 'Link copied')));
+
+  // Text size, remembered on this device
+  let size = parseFloat(store.get('gs-size')) || 0;
+  const applySize = () => $$('.reader').forEach(r => r.style.setProperty('--rs', 'calc(' + (window.innerWidth <= 640 ? 17 : 18) + 'px + ' + size + 'px)'));
+  applySize();
+  $$('[data-size]').forEach(b => b.addEventListener('click', () => {
+    size = Math.max(-4, Math.min(8, size + Number(b.dataset.size)));
+    store.set('gs-size', String(size));
+    applySize();
+  }));
+
+  // Link search and "This site / Other sites"
+  $$('[data-filter]').forEach(inp => {
+    const list = $('#' + inp.dataset.filter);
+    const seg = $('[data-scope="' + inp.dataset.filter + '"]');
+    let show = 'all';
+    const run = () => {
+      const q = inp.value.trim().toLowerCase();
+      $$('li', list).forEach(li => {
+        li.hidden = (show !== 'all' && li.dataset.site !== show) || (!!q && !li.textContent.toLowerCase().includes(q));
       });
-    });
+    };
+    inp.addEventListener('input', run);
+    if (seg) $$('button', seg).forEach(b => b.addEventListener('click', () => {
+      show = b.dataset.show;
+      $$('button', seg).forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+      run();
+    }));
   });
-  var loading = document.getElementById('loading');
-  function busy() { loading.classList.add('on'); var b = document.getElementById('go'); if (b) b.disabled = true; }
-  document.getElementById('scrape-form').addEventListener('submit', busy);
-  document.querySelectorAll('a.scrape-link').forEach(function (a) { a.addEventListener('click', function (e) { if (!e.metaKey && !e.ctrlKey) busy(); }); });
-  window.addEventListener('pageshow', function () { loading.classList.remove('on'); var b = document.getElementById('go'); if (b) b.disabled = false; });
-  document.querySelectorAll('[data-example]').forEach(function (a) {
-    a.addEventListener('click', function (e) { e.preventDefault(); var u = document.getElementById('url'); u.value = a.dataset.example; u.focus(); });
-  });
-  var toast = document.getElementById('toast');
-  document.querySelectorAll('[data-copy]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      var text = document.getElementById(b.dataset.copy).value;
-      if (!navigator.clipboard) return;
-      navigator.clipboard.writeText(text).then(function () {
-        toast.classList.add('on'); setTimeout(function () { toast.classList.remove('on'); }, 1400);
-      });
-    });
-  });
-  // Load the next page in the background, so it opens at once when tapped.
-  var nextLink = document.querySelector('[data-prefetch]');
+
+  // Load the next page in the background, so Next opens it at once.
+  const nextLink = $('[data-prefetch]');
   if (nextLink && window.fetch) {
-    var status = document.querySelector('[data-status]');
+    const status = $('[data-status]');
     if (status) status.textContent = 'Loading the next page…';
     fetch('/prefetch/' + nextLink.dataset.prefetch, { method: 'POST', credentials: 'same-origin' })
-      .then(function (r) { return r.json(); })
-      .then(function (d) { if (status) status.textContent = d.ready ? 'Next page is ready' : ''; })
-      .catch(function () { if (status) status.textContent = ''; });
+      .then(r => r.json())
+      .then(d => { if (status) { status.textContent = d.ready ? 'Next page is ready' : ''; status.classList.toggle('ready', !!d.ready); } })
+      .catch(() => { if (status) status.textContent = ''; });
   }
-  document.querySelectorAll('[data-filter]').forEach(function (inp) {
-    inp.addEventListener('input', function () {
-      var q = inp.value.toLowerCase();
-      document.getElementById(inp.dataset.filter).querySelectorAll('li').forEach(function (li) {
-        li.hidden = !!q && li.textContent.toLowerCase().indexOf(q) === -1;
-      });
-    });
-  });
+}
 </script>
 </body>
 </html>

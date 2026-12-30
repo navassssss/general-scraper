@@ -66,9 +66,7 @@ def linkify(text, run_id):
         out.append(escape(text[pos:m.start()]))
         label, url = m.group(1), m.group(2)
         here = scrape_url(url, run_id)
-        out.append(Markup('<a class="scrape-link" href="{}" title="Scrape this page">{}</a>'
-                          '<a class="ext" href="{}" target="_blank" rel="noopener noreferrer" '
-                          'title="Open the original page">&#8599;</a>').format(here, label, url))
+        out.append(Markup('<a class="scrape-link" href="{}" data-url="{}">{}</a>').format(here, url, label))
         pos = m.end()
     out.append(escape((text or "")[pos:]))
     return Markup("").join(out)
@@ -136,7 +134,14 @@ def scrape_url(url, run_id):
 @app.template_filter("host")
 def host(url):
     from urllib.parse import urlparse
-    return urlparse(url or "").netloc
+    return urlparse(url or "").netloc.removeprefix("www.")
+
+
+@app.template_filter("path")
+def path_of(url):
+    from urllib.parse import urlparse
+    u = urlparse(url or "")
+    return (u.path or "/") + (("?" + u.query) if u.query else "")
 
 
 def run_scrape(form):

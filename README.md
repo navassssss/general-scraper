@@ -52,10 +52,12 @@ Each scraped page gets its own card with tabs:
 
 - **Text**: the main content laid out for reading, with its headings, paragraphs, lists and quotes in page order. Its links stay in place. Tap one to scrape that page right there with the same settings; the small arrow opens the original page.
 - **Page bar**: when a page has page numbers or Next and Previous links, the Text tab shows them as buttons above and below the text. While you read, the app loads just the next page in the background, so it opens at once when you tap Next. That background load still follows robots.txt and the wait between requests.
-- **Links**: every link, numbered in the order it appears on the page, with a filter box.
+- **Links**: every link in the order it appears on the page, with a search box and an All / This site / Other sites switch. Tap a link to scrape it here, or use its buttons to copy the address or open the original page.
 - **Images**, **Tables**, **Headings**, and **Items** or **Fields** when you set selectors.
 
-The page works on phones and follows your device's light or dark mode.
+The page works on phones: the page bar sits at the bottom of the screen there, tables
+turn into cards, and the text size buttons (A− and A+) are remembered. The theme button
+in the top bar switches between Auto (follows your device), Light and Dark.
 
 Privacy: the browser tab always reads "General Scraper", and the address bar only ever
 shows a random code (like `/r/3f9c1a2b7d4e` or `/go/Xa81...`), never the address or title

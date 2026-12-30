@@ -221,6 +221,8 @@ def pagination(soup: BeautifulSoup, url: str) -> dict:
             if not _NUM.match(label):
                 continue
             href = absolute(el) if el.name == "a" else None
+            if el.name == "a" and href is None:
+                continue  # a number link to another site isn't part of this page bar
             is_current = (href is None or href == urldefrag(url)[0]
                           or el.get("aria-current") in ("page", "true")
                           or any(c in " ".join(el.get("class", [])).lower() for c in ("current", "active", "selected"))
