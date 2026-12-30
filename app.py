@@ -13,6 +13,7 @@ import hmac
 import re
 import secrets
 import threading
+import time
 
 from flask import Flask, Response, abort, redirect, render_template, request
 from markupsafe import Markup, escape
@@ -144,18 +145,18 @@ def path_of(url):
     return (u.path or "/") + (("?" + u.query) if u.query else "")
 
 
-def run_scrape(form):
+def make_config(form):
     url = (form.get("url") or "").strip()
     if url and not url.startswith(("http://", "https://")):
         url = "https://" + url
     if not url:
-        return None, None, "Enter a URL."
+        return None
     fields = [line.strip() for line in (form.get("fields") or "").splitlines() if line.strip()]
     try:
         delay = max(0.5, float(form.get("delay") or 1.0))
     except ValueError:
         delay = 1.0
-    cfg = ScrapeConfig(
+    return ScrapeConfig(
         start_url=url,
         max_depth=_int(form, "depth", 0, 0, UI_MAX_DEPTH),
         max_pages=_int(form, "max_pages", 10, 1, UI_MAX_PAGES),
@@ -168,16 +169,26 @@ def run_scrape(form):
         contact=(form.get("contact") or "").strip() or None,
         allow_private=ALLOW_PRIVATE,
     )
-    log = []
-    result = Scraper(cfg, log=log.append).run()
-    result["log"] = log
+
+
+def keep(result, form):
     run_id = uuid.uuid4().hex[:12]
     RESULTS[run_id] = result
     SETTINGS[run_id] = dict(form)
     while len(RESULTS) > MAX_KEPT:
         old_id, _ = RESULTS.popitem(last=False)
         SETTINGS.pop(old_id, None)
-    return result, run_id, None
+    return run_id
+
+
+def run_scrape(form):
+    cfg = make_config(form)
+    if cfg is None:
+        return None, None, "Enter a URL."
+    log = []
+    result = Scraper(cfg, log=log.append).run()
+    result["log"] = log
+    return result, keep(result, form), None
 
 
 def _page(form=None, result=None, run_id=None, error=None, status=200):
@@ -272,6 +283,72 @@ def go(token):
     if error:
         return _page(form=form, error=error, status=400)
     return redirect(f"/r/{run_id}", code=303)
+
+
+READ_ALL_MAX = int(os.environ.get("SCRAPER_READ_ALL_MAX", "30"))
+READ_ALL_SECONDS = 240   # stay well inside the server's 300-second request limit
+
+
+@app.route("/readall/<run_id>", methods=["POST"])
+def read_all(run_id):
+    """Follow a page's Next links and put the pages together as one long read.
+
+    Starts at the page shown and goes forward, one page at a time through the same
+    scraper, so robots.txt and the wait between requests still apply. Stops at the
+    last page, at the page limit, if a page repeats, or if a page can't be read.
+    """
+    base = RESULTS.get(run_id)
+    if not base or not base.get("pages"):
+        return _page(error="Those results have expired. Scrape the page again.", status=404)
+    first = base["pages"][0]
+    limit = _int(request.form, "limit", 20, 2, READ_ALL_MAX)
+    form = dict(SETTINGS.get(run_id, {}))
+    form.update({"url": first["url"], "depth": "0", "max_pages": "1"})
+    cfg = make_config(form)
+    scraper = Scraper(cfg, log=lambda *_: None)
+
+    pages, skipped = [first], []
+    seen = {first["url"], first.get("requested_url") or first["url"]}
+    nxt = (first.get("pagination") or {}).get("next")
+    started = time.monotonic()
+    stop = "last page reached"
+    while True:
+        if not nxt:
+            break
+        if len(pages) >= limit:
+            stop = f"stopped at the {limit}-page limit"
+            break
+        if nxt in seen:
+            stop = "the next page pointed back to a page already read"
+            break
+        if time.monotonic() - started > READ_ALL_SECONDS:
+            stop = "stopped to stay within the time limit"
+            break
+        seen.add(nxt)
+        page = scraper.fetch(nxt)
+        page.pop("_html_for_links", None)
+        if "skipped" in page or "error" in page:
+            skipped.append(page)
+            stop = "a page couldn't be read"
+            break
+        page["depth"] = len(pages)
+        pages.append(page)
+        seen.add(page["url"])
+        nxt = (page.get("pagination") or {}).get("next")
+
+    result = {
+        "start_url": first["url"],
+        "combined": True,
+        "stop_reason": stop,
+        "more": bool(nxt) and stop != "last page reached",
+        "page_count": len(pages),
+        "item_count": (sum(len(p.get("items", [])) for p in pages) if cfg.item_selector else None),
+        "pages": pages,
+        "skipped": skipped,
+        "settings": base.get("settings", {}),
+        "user_agent": base.get("user_agent"),
+    }
+    return redirect(f"/r/{keep(result, form)}", code=303)
 
 
 @app.route("/download/<run_id>.<fmt>")

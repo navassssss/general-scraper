@@ -166,6 +166,21 @@ class ScraperTests(unittest.TestCase):
         self.assertIn("didn't answer in time", r["error"])
         self.assertEqual(sum(1 for _, path, _ in REQUESTS if path == "/slow"), 2)
 
+    def test_read_all_pages_as_one(self):
+        os.environ["SCRAPER_ALLOW_PRIVATE"] = "1"
+        import importlib
+        import app as webapp
+        importlib.reload(webapp)
+        c = webapp.app.test_client()
+        loc = c.post("/", data={"url": BASE + "/", "delay": "0.5"}).headers["Location"]
+        rid = loc.rsplit("/", 1)[-1]
+        r = c.post(f"/readall/{rid}", data={"limit": "20"})
+        combined = webapp.RESULTS[r.headers["Location"].rsplit("/", 1)[-1]]
+        self.assertTrue(combined["combined"])
+        self.assertEqual(combined["page_count"], 3)
+        self.assertEqual(combined["stop_reason"], "last page reached")
+        self.assertIn("part 3", combined["pages"][2]["text"])
+
     def test_private_addresses_blocked_by_default(self):
         r = Scraper(ScrapeConfig(BASE + "/"), log=quiet).run()
         self.assertEqual(r["page_count"], 0)

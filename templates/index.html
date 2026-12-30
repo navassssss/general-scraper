@@ -169,6 +169,18 @@
   .pg-status { flex-basis: 100%; text-align: right; font-size: 12px; color: var(--faint); min-height: 1.2em; }
   .pg-status.ready { color: var(--ok); }
 
+  /* read all pages */
+  .readall { display:flex; flex-wrap:wrap; align-items:center; gap: 10px; max-width: 68ch; margin: 0 auto 16px; padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); }
+  .readall > div { flex: 1 1 220px; }
+  .readall b { display:block; font-size: 15px; }
+  .readall span { font-size: 13px; color: var(--muted); }
+  .readall select { height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 14px; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .part-mark { display:flex; align-items:center; gap: 10px; margin: 2.2em 0 1.2em; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; color: var(--faint); }
+  .part-mark::before, .part-mark::after { content:""; flex: 1; height: 1px; background: var(--line); }
+  .part-mark span { font-weight: 700; color: var(--accent); }
+  .part-mark em { font-style: normal; max-width: 50%; overflow:hidden; text-overflow: ellipsis; white-space: nowrap; }
+
   /* links */
   .links { list-style:none; margin: 0; padding: 0; }
   .links li { display:flex; align-items:center; gap: 12px; padding: 10px 4px; border-top: 1px solid var(--line); }
@@ -366,6 +378,72 @@
     {% endif %}
   </section>
 
+  {% if result.combined %}
+  {% set p0 = result.pages[0] %}
+  {% set words = result.pages|sum(attribute='word_count') %}
+  <article class="card page" id="combined">
+    <div class="page-head">
+      <h2>{{ p0.title or '(no title)' }}</h2>
+      <div class="meta">
+        <a class="chip" href="{{ p0.url }}" target="_blank" rel="noopener noreferrer" title="Open the first page">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>
+          <span class="t">{{ p0.url|host }}</span></a>
+        <span class="chip">{{ result.page_count }} pages</span>
+        <span class="chip">{{ words }} words</span>
+        <span class="chip">about {{ ((words / 220)|round(0, 'ceil'))|int }} min read</span>
+      </div>
+      <p class="note"><span class="badge {{ 'ok' if result.stop_reason == 'last page reached' else 'info' }}">{{ 'Complete' if result.stop_reason == 'last page reached' else 'Stopped' }}</span><span>{{ result.stop_reason|capitalize }}.</span></p>
+    </div>
+    <div class="tabs" role="tablist">
+      <button class="tab" type="button" role="tab" aria-selected="true" data-tab="all-text">Text</button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="all-pages">Pages<span class="n">{{ result.page_count }}</span></button>
+    </div>
+    <div class="panel" id="all-text">
+      <div class="tools">
+        <div class="seg" role="group" aria-label="Text size">
+          <button type="button" data-size="-1" aria-label="Smaller text">A−</button>
+          <button type="button" data-size="1" aria-label="Larger text">A+</button>
+        </div>
+        <span class="grow"></span>
+        <button class="btn sec small" type="button" data-copy="all-plain"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+          Copy all text</button>
+      </div>
+      <div class="reader">
+        {% for p in result.pages %}
+        <section id="part-{{ loop.index }}" class="part">
+          {% if not loop.first %}<div class="part-mark"><span>Page {{ loop.index }}</span>{% if p.title and p.title != p0.title %}<em>{{ p.title }}</em>{% endif %}</div>{% endif %}
+          {% if p.get('blocks') %}{{ p.blocks[:600]|reader(run_id) }}{% else %}<p>{{ p.text }}</p>{% endif %}
+        </section>
+        {% endfor %}
+      </div>
+      {% set last = result.pages[-1] %}
+      {% if result.more and (last.get('pagination') or {}).get('next') %}
+      <nav class="pager bottom" aria-label="More pages">
+        <span class="help" style="margin:0">There are more pages after this.</span>
+        <a class="pg pg-wide pg-next scrape-link" href="{{ last.pagination.next|scrape_url(run_id) }}">Open page {{ result.page_count + 1 }} ›</a>
+      </nav>
+      {% endif %}
+      <textarea id="all-plain" hidden>{% for p in result.pages %}{{ p.text }}
+
+{% endfor %}</textarea>
+    </div>
+    <div class="panel" id="all-pages" hidden>
+      <ul class="links">
+        {% for p in result.pages %}
+        <li>
+          <span class="av here" aria-hidden="true">{{ loop.index }}</span>
+          <a class="lk" href="#part-{{ loop.index }}" data-jump="{{ loop.index }}">
+            <span class="lt">{{ p.title or ('Page ' ~ loop.index) }}</span>
+            <span class="lu">{{ p.word_count }} words · {{ p.url|path }}</span>
+          </a>
+          <a class="act" href="{{ p.url }}" target="_blank" rel="noopener noreferrer" aria-label="Open the original page" title="Open the original page">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg></a>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </article>
+  {% else %}
   {% for p in result.pages %}
   {% set pid = 'p' ~ loop.index %}
   {% set first = loop.first %}
@@ -424,6 +502,21 @@
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
           Copy text</button>
       </div>
+      {% if first and (p.get('pagination') or {}).get('next') %}
+      <form class="readall" method="post" action="/readall/{{ run_id }}" data-readall>
+        <div>
+          <b>Read all pages as one</b>
+          <span>Follows Next from this page and puts the pages together.</span>
+        </div>
+        <label class="sr" for="{{ pid }}-limit">How many pages</label>
+        <select id="{{ pid }}-limit" name="limit">
+          <option value="10">Up to 10 pages</option>
+          <option value="20" selected>Up to 20 pages</option>
+          <option value="30">Up to 30 pages</option>
+        </select>
+        <button class="btn small" type="submit">Read all</button>
+      </form>
+      {% endif %}
       {{ pager(p, run_id, 'top') }}
       <div class="reader">{% if p.get('blocks') %}{{ p.blocks[:600]|reader(run_id) }}{% else %}<p>{{ p.text }}</p>{% endif %}</div>
       {% if p.get('blocks') and p.blocks|length > 600 %}<p class="help">Showing the first 600 blocks. The downloads have the whole text.</p>{% endif %}
@@ -491,8 +584,9 @@
     {% endif %}
   </article>
   {% endfor %}
+  {% endif %}
 
-  {% set pg0 = (result.pages[0].get('pagination') if result.pages else none) or {} %}
+  {% set pg0 = (result.pages[0].get('pagination') if result.pages and not result.combined else none) or {} %}
   {% if pg0.get('next') or pg0.get('prev') %}
   {% set cur = (pg0.get('pages', [])|selectattr('current')|list) %}
   <nav class="dock" aria-label="Pages">
@@ -562,6 +656,18 @@
   const loading = $('#loading');
   const busy = () => { loading.classList.add('on'); const b = $('#go'); if (b) b.disabled = true; };
   $('#scrape-form').addEventListener('submit', busy);
+  $$('[data-readall]').forEach(f => f.addEventListener('submit', () => {
+    const n = f.querySelector('select').value;
+    $('#loading .box b').textContent = 'Collecting up to ' + n + ' pages…';
+    busy();
+  }));
+  $$('[data-jump]').forEach(a => a.addEventListener('click', e => {
+    e.preventDefault();
+    const card = a.closest('.page');
+    $('.tab[data-tab="all-text"]', card).click();
+    const target = $('#part-' + a.dataset.jump);
+    if (target) target.scrollIntoView({ block: 'start' });
+  }));
   $$('a.scrape-link').forEach(a => a.addEventListener('click', e => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey) busy(); }));
   addEventListener('pageshow', () => { loading.classList.remove('on'); const b = $('#go'); if (b) b.disabled = false; });
 
