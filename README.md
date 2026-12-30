@@ -66,6 +66,9 @@ tells browsers not to send it as a referrer and asks search engines not to index
 Results and those codes live only in the app's memory, so they're gone after the app
 restarts (on Render's free plan, that's after 15 minutes with no visitors).
 
+Malayalam text is shown in the Manjari font, which the app serves itself (no outside
+font service), under the SIL Open Font License in `static/fonts/Manjari-OFL.txt`.
+
 In the JSON, `text` is the plain main text, `blocks` is the same content as a list of
 `heading`, `paragraph`, `item`, `quote` and `code` blocks, `pagination` holds the page
 numbers and the next and previous page addresses, and `text_with_links` has each
