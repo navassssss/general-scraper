@@ -175,8 +175,20 @@ class ScraperTests(unittest.TestCase):
         loc = c.post("/", data={"url": BASE + "/", "delay": "0.5"}).headers["Location"]
         rid = loc.rsplit("/", 1)[-1]
         r = c.post(f"/readall/{rid}", data={"limit": "20"})
-        combined = webapp.RESULTS[r.headers["Location"].rsplit("/", 1)[-1]]
+        new_id = r.headers["Location"].rsplit("/", 1)[-1]
+        combined = webapp.RESULTS[new_id]
         self.assertTrue(combined["combined"])
+        self.assertEqual(combined["pages"][0]["url"], BASE + "/")   # page 1 shows at once
+        first = c.get(f"/parts/{new_id}?after=0").get_json()
+        self.assertEqual(first["page_count"], len(combined["pages"]))
+        for _ in range(100):                                          # the rest arrive one by one
+            if not combined["loading"]:
+                break
+            time.sleep(0.1)
+        later = c.get(f"/parts/{new_id}?after=1").get_json()
+        self.assertFalse(later["loading"])
+        self.assertEqual(later["parts"].count('class="part"'), 2)
+        self.assertIn('id="part-3"', later["parts"])
         self.assertEqual(combined["page_count"], 3)
         self.assertEqual(combined["stop_reason"], "last page reached")
         self.assertIn("part 3", combined["pages"][2]["text"])

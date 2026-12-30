@@ -1,0 +1,41 @@
+{# Pieces of the "read all pages" view. The page renders them on load, and the app
+   renders them again for each page that arrives later. #}
+
+{% macro part(p, i, first_title, run_id) %}
+<section id="part-{{ i }}" class="part">
+  {% if i > 1 %}<div class="part-mark"><span>Page {{ i }}</span>{% if p.title and p.title != first_title %}<em>{{ p.title }}</em>{% endif %}</div>{% endif %}
+  {% if p.get('blocks') %}{{ p.blocks[:600]|reader(run_id) }}{% else %}<p>{{ p.text }}</p>{% endif %}
+</section>
+{% endmacro %}
+
+{% macro page_item(p, i) %}
+<li>
+  <span class="av here" aria-hidden="true">{{ i }}</span>
+  <a class="lk" href="#part-{{ i }}" data-jump="{{ i }}">
+    <span class="lt">{{ p.title or ('Page ' ~ i) }}</span>
+    <span class="lu">{{ p.word_count }} words · {{ p.url|path }}</span>
+  </a>
+  <a class="act" href="{{ p.url }}" target="_blank" rel="noopener noreferrer" aria-label="Open the original page" title="Open the original page">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg></a>
+</li>
+{% endmacro %}
+
+{% macro status(result, run_id) %}
+{% if result.loading %}
+  <p class="note loading-note"><span class="dot" aria-hidden="true"></span><span>Loading page {{ result.page_count + 1 }} of up to {{ result.limit }}… New pages appear below as they arrive.</span></p>
+{% elif result.stop_reason == 'last page reached' %}
+  <p class="note"><span class="badge ok">Complete</span><span>All {{ result.page_count }} pages loaded.</span></p>
+{% else %}
+  <p class="note"><span class="badge info">Stopped</span><span>{{ result.stop_reason|capitalize }}.</span></p>
+{% endif %}
+{% endmacro %}
+
+{% macro more(result, run_id) %}
+{% set last = result.pages[-1] %}
+{% if not result.loading and result.more and (last.get('pagination') or {}).get('next') %}
+<nav class="pager bottom" aria-label="More pages">
+  <span class="help" style="margin:0">There are more pages after this.</span>
+  <a class="pg pg-wide pg-next scrape-link" href="{{ last.pagination.next|scrape_url(run_id) }}">Open page {{ result.page_count + 1 }} ›</a>
+</nav>
+{% endif %}
+{% endmacro %}

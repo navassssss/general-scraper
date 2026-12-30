@@ -286,17 +286,62 @@ def go(token):
 
 
 READ_ALL_MAX = int(os.environ.get("SCRAPER_READ_ALL_MAX", "30"))
-READ_ALL_SECONDS = 240   # stay well inside the server's 300-second request limit
+READ_ALL_IDLE = 90       # stop loading if nobody has looked at the page for this long
+READ_ALL_SECONDS = 900   # never spend longer than this on one "read all"
+JOBS: dict[str, dict] = {}   # run_id of a "read all" result -> {"last_poll": time}
+
+
+def _read_all_worker(run_id, result, scraper, nxt, seen, limit):
+    """Fetch the following pages one at a time and add each to the result as it arrives.
+
+    Goes through the same scraper, so robots.txt and the wait between requests to
+    the site still apply.
+    """
+    started = time.monotonic()
+    pages = result["pages"]
+    stop = "last page reached"
+    try:
+        while True:
+            if not nxt:
+                break
+            if len(pages) >= limit:
+                stop = f"stopped at the {limit}-page limit"
+                break
+            if nxt in seen:
+                stop = "the next page pointed back to a page already read"
+                break
+            now = time.monotonic()
+            if now - JOBS.get(run_id, {}).get("last_poll", now) > READ_ALL_IDLE:
+                stop = "stopped because the page was closed"
+                break
+            if now - started > READ_ALL_SECONDS:
+                stop = "stopped to stay within the time limit"
+                break
+            seen.add(nxt)
+            page = scraper.fetch(nxt)
+            page.pop("_html_for_links", None)
+            if "skipped" in page or "error" in page:
+                result["skipped"].append(page)
+                stop = "a page couldn't be read"
+                break
+            page["depth"] = len(pages)
+            seen.add(page["url"])
+            nxt = (page.get("pagination") or {}).get("next")
+            pages.append(page)
+            result["page_count"] = len(pages)
+            if result.get("item_count") is not None:
+                result["item_count"] += len(page.get("items", []))
+    except Exception as exc:  # keep what was loaded, and say why it stopped
+        stop = f"stopped after an error ({exc.__class__.__name__})"
+    result["stop_reason"] = stop
+    result["more"] = bool(nxt) and stop != "last page reached"
+    result["loading"] = False
+    JOBS.pop(run_id, None)
 
 
 @app.route("/readall/<run_id>", methods=["POST"])
 def read_all(run_id):
-    """Follow a page's Next links and put the pages together as one long read.
-
-    Starts at the page shown and goes forward, one page at a time through the same
-    scraper, so robots.txt and the wait between requests still apply. Stops at the
-    last page, at the page limit, if a page repeats, or if a page can't be read.
-    """
+    """Show the first page at once, then load the following pages in the background."""
     base = RESULTS.get(run_id)
     if not base or not base.get("pages"):
         return _page(error="Those results have expired. Scrape the page again.", status=404)
@@ -305,50 +350,57 @@ def read_all(run_id):
     form = dict(SETTINGS.get(run_id, {}))
     form.update({"url": first["url"], "depth": "0", "max_pages": "1"})
     cfg = make_config(form)
-    scraper = Scraper(cfg, log=lambda *_: None)
-
-    pages, skipped = [first], []
-    seen = {first["url"], first.get("requested_url") or first["url"]}
     nxt = (first.get("pagination") or {}).get("next")
-    started = time.monotonic()
-    stop = "last page reached"
-    while True:
-        if not nxt:
-            break
-        if len(pages) >= limit:
-            stop = f"stopped at the {limit}-page limit"
-            break
-        if nxt in seen:
-            stop = "the next page pointed back to a page already read"
-            break
-        if time.monotonic() - started > READ_ALL_SECONDS:
-            stop = "stopped to stay within the time limit"
-            break
-        seen.add(nxt)
-        page = scraper.fetch(nxt)
-        page.pop("_html_for_links", None)
-        if "skipped" in page or "error" in page:
-            skipped.append(page)
-            stop = "a page couldn't be read"
-            break
-        page["depth"] = len(pages)
-        pages.append(page)
-        seen.add(page["url"])
-        nxt = (page.get("pagination") or {}).get("next")
-
     result = {
         "start_url": first["url"],
         "combined": True,
-        "stop_reason": stop,
-        "more": bool(nxt) and stop != "last page reached",
-        "page_count": len(pages),
-        "item_count": (sum(len(p.get("items", [])) for p in pages) if cfg.item_selector else None),
-        "pages": pages,
-        "skipped": skipped,
+        "loading": bool(nxt),
+        "limit": limit,
+        "stop_reason": "last page reached",
+        "more": False,
+        "page_count": 1,
+        "item_count": (len(first.get("items", [])) if cfg.item_selector else None),
+        "pages": [first],
+        "skipped": [],
         "settings": base.get("settings", {}),
         "user_agent": base.get("user_agent"),
     }
-    return redirect(f"/r/{keep(result, form)}", code=303)
+    new_id = keep(result, form)
+    if nxt:
+        JOBS[new_id] = {"last_poll": time.monotonic()}
+        seen = {first["url"], first.get("requested_url") or first["url"]}
+        scraper = Scraper(cfg, log=lambda *_: None)
+        threading.Thread(target=_read_all_worker, args=(new_id, result, scraper, nxt, seen, limit),
+                         daemon=True).start()
+    return redirect(f"/r/{new_id}", code=303)
+
+
+@app.route("/parts/<run_id>")
+def parts(run_id):
+    """Pages of a "read all" that arrived after the first `after` pages, ready to add."""
+    result = RESULTS.get(run_id)
+    if result is None or not result.get("combined"):
+        return {"error": "expired"}, 404
+    if run_id in JOBS:
+        JOBS[run_id]["last_poll"] = time.monotonic()
+    try:
+        after = max(0, int(request.args.get("after", 0)))
+    except ValueError:
+        after = 0
+    pages = list(result["pages"])
+    new = pages[after:]
+    cv = app.jinja_env.get_template("_combined.html").module
+    first_title = pages[0].get("title")
+    return {
+        "page_count": len(pages),
+        "words": sum(p.get("word_count", 0) for p in pages),
+        "loading": bool(result.get("loading")),
+        "parts": "".join(str(cv.part(p, after + i + 1, first_title, run_id)) for i, p in enumerate(new)),
+        "items": "".join(str(cv.page_item(p, after + i + 1)) for i, p in enumerate(new)),
+        "text": "".join((p.get("text") or "") + "\n\n" for p in new),
+        "status": str(cv.status(result, run_id)),
+        "more": str(cv.more(result, run_id)),
+    }
 
 
 @app.route("/download/<run_id>.<fmt>")

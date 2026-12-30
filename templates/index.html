@@ -181,6 +181,15 @@
   .part-mark span { font-weight: 700; color: var(--accent); }
   .part-mark em { font-style: normal; max-width: 50%; overflow:hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+  .arriving { display:flex; align-items:center; justify-content:center; gap: 10px; color: var(--muted); font-size: 14px; padding: 18px 0 4px; }
+  .arriving[hidden] { display:none; }
+  .spinner.small { width: 18px; height: 18px; border-width: 2px; margin: 0; }
+  .loading-note .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; align-self: center; animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  .part.fresh { animation: fadein .5s ease; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(6px); } }
+  @media (prefers-reduced-motion: reduce) { .part.fresh, .loading-note .dot { animation: none; } }
+
   /* links */
   .links { list-style:none; margin: 0; padding: 0; }
   .links li { display:flex; align-items:center; gap: 12px; padding: 10px 4px; border-top: 1px solid var(--line); }
@@ -379,24 +388,25 @@
   </section>
 
   {% if result.combined %}
+  {% import '_combined.html' as cv %}
   {% set p0 = result.pages[0] %}
   {% set words = result.pages|sum(attribute='word_count') %}
-  <article class="card page" id="combined">
+  <article class="card page" id="combined" data-run="{{ run_id }}" data-count="{{ result.page_count }}" {% if result.loading %}data-loading{% endif %}>
     <div class="page-head">
       <h2>{{ p0.title or '(no title)' }}</h2>
       <div class="meta">
         <a class="chip" href="{{ p0.url }}" target="_blank" rel="noopener noreferrer" title="Open the first page">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>
           <span class="t">{{ p0.url|host }}</span></a>
-        <span class="chip">{{ result.page_count }} pages</span>
-        <span class="chip">{{ words }} words</span>
-        <span class="chip">about {{ ((words / 220)|round(0, 'ceil'))|int }} min read</span>
+        <span class="chip"><span id="c-pages">{{ result.page_count }}</span>&nbsp;pages</span>
+        <span class="chip"><span id="c-words">{{ words }}</span>&nbsp;words</span>
+        <span class="chip">about&nbsp;<span id="c-mins">{{ ((words / 220)|round(0, 'ceil'))|int }}</span>&nbsp;min read</span>
       </div>
-      <p class="note"><span class="badge {{ 'ok' if result.stop_reason == 'last page reached' else 'info' }}">{{ 'Complete' if result.stop_reason == 'last page reached' else 'Stopped' }}</span><span>{{ result.stop_reason|capitalize }}.</span></p>
+      <div id="c-status">{{ cv.status(result, run_id) }}</div>
     </div>
     <div class="tabs" role="tablist">
       <button class="tab" type="button" role="tab" aria-selected="true" data-tab="all-text">Text</button>
-      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="all-pages">Pages<span class="n">{{ result.page_count }}</span></button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="all-pages">Pages<span class="n" id="c-tabn">{{ result.page_count }}</span></button>
     </div>
     <div class="panel" id="all-text">
       <div class="tools">
@@ -408,38 +418,18 @@
         <button class="btn sec small" type="button" data-copy="all-plain"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
           Copy all text</button>
       </div>
-      <div class="reader">
-        {% for p in result.pages %}
-        <section id="part-{{ loop.index }}" class="part">
-          {% if not loop.first %}<div class="part-mark"><span>Page {{ loop.index }}</span>{% if p.title and p.title != p0.title %}<em>{{ p.title }}</em>{% endif %}</div>{% endif %}
-          {% if p.get('blocks') %}{{ p.blocks[:600]|reader(run_id) }}{% else %}<p>{{ p.text }}</p>{% endif %}
-        </section>
-        {% endfor %}
+      <div class="reader" id="c-reader">
+        {% for p in result.pages %}{{ cv.part(p, loop.index, p0.title, run_id) }}{% endfor %}
       </div>
-      {% set last = result.pages[-1] %}
-      {% if result.more and (last.get('pagination') or {}).get('next') %}
-      <nav class="pager bottom" aria-label="More pages">
-        <span class="help" style="margin:0">There are more pages after this.</span>
-        <a class="pg pg-wide pg-next scrape-link" href="{{ last.pagination.next|scrape_url(run_id) }}">Open page {{ result.page_count + 1 }} ›</a>
-      </nav>
-      {% endif %}
+      <div class="arriving" id="c-arriving" {% if not result.loading %}hidden{% endif %}><div class="spinner small"></div><span>Loading the next page…</span></div>
+      <div id="c-more">{{ cv.more(result, run_id) }}</div>
       <textarea id="all-plain" hidden>{% for p in result.pages %}{{ p.text }}
 
 {% endfor %}</textarea>
     </div>
     <div class="panel" id="all-pages" hidden>
-      <ul class="links">
-        {% for p in result.pages %}
-        <li>
-          <span class="av here" aria-hidden="true">{{ loop.index }}</span>
-          <a class="lk" href="#part-{{ loop.index }}" data-jump="{{ loop.index }}">
-            <span class="lt">{{ p.title or ('Page ' ~ loop.index) }}</span>
-            <span class="lu">{{ p.word_count }} words · {{ p.url|path }}</span>
-          </a>
-          <a class="act" href="{{ p.url }}" target="_blank" rel="noopener noreferrer" aria-label="Open the original page" title="Open the original page">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg></a>
-        </li>
-        {% endfor %}
+      <ul class="links" id="c-list">
+        {% for p in result.pages %}{{ cv.page_item(p, loop.index) }}{% endfor %}
       </ul>
     </div>
   </article>
@@ -661,13 +651,55 @@
     $('#loading .box b').textContent = 'Collecting up to ' + n + ' pages…';
     busy();
   }));
-  $$('[data-jump]').forEach(a => a.addEventListener('click', e => {
+  document.addEventListener('click', e => {
+    const a = e.target.closest('[data-jump]');
+    if (!a) return;
     e.preventDefault();
     const card = a.closest('.page');
     $('.tab[data-tab="all-text"]', card).click();
     const target = $('#part-' + a.dataset.jump);
     if (target) target.scrollIntoView({ block: 'start' });
-  }));
+  });
+
+  // "Read all pages": add each page as it arrives.
+  const combined = $('#combined[data-loading]');
+  if (combined && window.fetch) {
+    let count = Number(combined.dataset.count);
+    const run = combined.dataset.run;
+    const reader = $('#c-reader'), list = $('#c-list'), plain = $('#all-plain');
+    const poll = () => {
+      fetch('/parts/' + run + '?after=' + count, { credentials: 'same-origin', cache: 'no-store' })
+        .then(r => r.ok ? r.json() : Promise.reject())
+        .then(d => {
+          if (d.parts) {
+            const tmp = document.createElement('div');
+            tmp.innerHTML = d.parts;
+            $$('.part', tmp).forEach(sec => {
+              sec.classList.add('fresh');
+              if (/[\u0D00-\u0D7F]/.test(sec.textContent)) reader.lang = 'ml';
+              reader.appendChild(sec);
+            });
+            list.insertAdjacentHTML('beforeend', d.items);
+            plain.value += d.text;
+            $$('a.scrape-link', reader).forEach(a => { if (!a.dataset.bound) { a.dataset.bound = 1; a.addEventListener('click', ev => { if (!ev.metaKey && !ev.ctrlKey && !ev.shiftKey) busy(); }); } });
+          }
+          count = d.page_count;
+          $('#c-pages').textContent = d.page_count;
+          $('#c-tabn').textContent = d.page_count;
+          $('#c-words').textContent = d.words;
+          $('#c-mins').textContent = Math.max(1, Math.ceil(d.words / 220));
+          $('#c-status').innerHTML = d.status;
+          if (d.loading) { setTimeout(poll, 1500); }
+          else {
+            $('#c-arriving').hidden = true;
+            $('#c-more').innerHTML = d.more;
+            $$('a.scrape-link', $('#c-more')).forEach(a => a.addEventListener('click', busy));
+          }
+        })
+        .catch(() => setTimeout(poll, 4000));
+    };
+    setTimeout(poll, 800);
+  }
   $$('a.scrape-link').forEach(a => a.addEventListener('click', e => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey) busy(); }));
   addEventListener('pageshow', () => { loading.classList.remove('on'); const b = $('#go'); if (b) b.disabled = false; });
 
