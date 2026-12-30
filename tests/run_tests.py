@@ -189,9 +189,24 @@ class ScraperTests(unittest.TestCase):
         self.assertFalse(later["loading"])
         self.assertEqual(later["parts"].count('class="part"'), 2)
         self.assertIn('id="part-3"', later["parts"])
+        # Parts that repeat on every page (here, the authors table) are hidden on later pages.
+        self.assertGreater(combined["repeats_removed"], 0)
+        texts = [b["text"] for b in combined["pages"][1]["blocks"]]
+        self.assertNotIn("Author Quotes", texts)
+        self.assertTrue(any("part 2" in t for t in texts))
         self.assertEqual(combined["page_count"], 3)
         self.assertEqual(combined["stop_reason"], "last page reached")
         self.assertIn("part 3", combined["pages"][2]["text"])
+
+    def test_drop_repeats_keeps_new_text(self):
+        import app as webapp
+        seen = {webapp._block_key(t) for t in ["Menu", "[Next](http://x.test/2)", "Story starts"]}
+        page = {"blocks": [{"type": "paragraph", "text": "Menu"},
+                           {"type": "paragraph", "text": "Chapter two text"},
+                           {"type": "paragraph", "text": "[Next](http://x.test/3)"}]}
+        # A "Next" line counts as a repeat even though its link changes.
+        self.assertEqual(webapp.drop_repeats(page, seen), 2)
+        self.assertEqual([b["text"] for b in page["blocks"]], ["Chapter two text"])
 
     def test_private_addresses_blocked_by_default(self):
         r = Scraper(ScrapeConfig(BASE + "/"), log=quiet).run()

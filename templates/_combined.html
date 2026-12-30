@@ -28,6 +28,9 @@
 {% else %}
   <p class="note"><span class="badge info">Stopped</span><span>{{ result.stop_reason|capitalize }}.</span></p>
 {% endif %}
+{% if result.drop_repeats and result.repeats_removed %}
+  <p class="note"><span class="badge">Tidied</span><span>Hid {{ result.repeats_removed }} {{ 'part' if result.repeats_removed == 1 else 'parts' }} that repeated from earlier pages, like menus and page numbers.</span></p>
+{% endif %}
 {% endmacro %}
 
 {% macro more(result, run_id) %}

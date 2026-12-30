@@ -285,13 +285,40 @@ def go(token):
     return redirect(f"/r/{run_id}", code=303)
 
 
+def _block_key(text):
+    """Text of a block without links' addresses, spacing or case, for comparing pages."""
+    text = LINK_RE.sub(lambda m: m.group(1), text or "")
+    return " ".join(text.lower().split())
+
+
+def drop_repeats(page, seen_keys):
+    """Remove from this page's blocks anything already shown on an earlier page, such as
+    menus, page-number lines, footers and the repeated title. Keeps the page's own text.
+    Adds this page's blocks to seen_keys. Returns how many blocks were removed."""
+    blocks = page.get("blocks") or []
+    kept, removed = [], 0
+    for b in blocks:
+        key = _block_key(b.get("text"))
+        if key and key in seen_keys:
+            removed += 1
+            continue
+        kept.append(b)
+    if kept or not blocks:          # never empty a page completely
+        page["blocks"] = kept
+    else:
+        removed = 0
+    seen_keys.update(_block_key(b.get("text")) for b in blocks)
+    page["repeats_removed"] = removed
+    return removed
+
+
 READ_ALL_MAX = int(os.environ.get("SCRAPER_READ_ALL_MAX", "30"))
 READ_ALL_IDLE = 90       # stop loading if nobody has looked at the page for this long
 READ_ALL_SECONDS = 900   # never spend longer than this on one "read all"
 JOBS: dict[str, dict] = {}   # run_id of a "read all" result -> {"last_poll": time}
 
 
-def _read_all_worker(run_id, result, scraper, nxt, seen, limit):
+def _read_all_worker(run_id, result, scraper, nxt, seen, limit, seen_keys):
     """Fetch the following pages one at a time and add each to the result as it arrives.
 
     Goes through the same scraper, so robots.txt and the wait between requests to
@@ -325,6 +352,8 @@ def _read_all_worker(run_id, result, scraper, nxt, seen, limit):
                 stop = "a page couldn't be read"
                 break
             page["depth"] = len(pages)
+            if result.get("drop_repeats"):
+                result["repeats_removed"] += drop_repeats(page, seen_keys)
             seen.add(page["url"])
             nxt = (page.get("pagination") or {}).get("next")
             pages.append(page)
@@ -351,9 +380,13 @@ def read_all(run_id):
     form.update({"url": first["url"], "depth": "0", "max_pages": "1"})
     cfg = make_config(form)
     nxt = (first.get("pagination") or {}).get("next")
+    repeats = request.form.get("repeats", "drop") != "keep"
+    seen_keys = {_block_key(b.get("text")) for b in (first.get("blocks") or [])}
     result = {
         "start_url": first["url"],
         "combined": True,
+        "drop_repeats": repeats,
+        "repeats_removed": 0,
         "loading": bool(nxt),
         "limit": limit,
         "stop_reason": "last page reached",
@@ -370,7 +403,7 @@ def read_all(run_id):
         JOBS[new_id] = {"last_poll": time.monotonic()}
         seen = {first["url"], first.get("requested_url") or first["url"]}
         scraper = Scraper(cfg, log=lambda *_: None)
-        threading.Thread(target=_read_all_worker, args=(new_id, result, scraper, nxt, seen, limit),
+        threading.Thread(target=_read_all_worker, args=(new_id, result, scraper, nxt, seen, limit, seen_keys),
                          daemon=True).start()
     return redirect(f"/r/{new_id}", code=303)
 
@@ -399,6 +432,7 @@ def parts(run_id):
         "items": "".join(str(cv.page_item(p, after + i + 1)) for i, p in enumerate(new)),
         "text": "".join((p.get("text") or "") + "\n\n" for p in new),
         "status": str(cv.status(result, run_id)),
+        "repeats_removed": result.get("repeats_removed", 0),
         "more": str(cv.more(result, run_id)),
     }
 

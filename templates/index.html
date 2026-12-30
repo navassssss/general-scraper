@@ -175,6 +175,8 @@
   .readall b { display:block; font-size: 15px; }
   .readall span { font-size: 13px; color: var(--muted); }
   .readall select { height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 14px; }
+  .small-check { flex-basis: 100%; font-size: 13px; color: var(--muted); }
+  .small-check input { width: 17px; height: 17px; }
   .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .part-mark { display:flex; align-items:center; gap: 10px; margin: 2.2em 0 1.2em; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; color: var(--faint); }
   .part-mark::before, .part-mark::after { content:""; flex: 1; height: 1px; background: var(--line); }
@@ -505,6 +507,8 @@
           <option value="30">Up to 30 pages</option>
         </select>
         <button class="btn small" type="submit">Read all</button>
+        <label class="check small-check"><input type="checkbox" name="repeats" value="drop" checked> Hide parts that repeat on every page</label>
+        <input type="hidden" name="repeats" value="keep" data-off>
       </form>
       {% endif %}
       {{ pager(p, run_id, 'top') }}
@@ -647,6 +651,8 @@
   const busy = () => { loading.classList.add('on'); const b = $('#go'); if (b) b.disabled = true; };
   $('#scrape-form').addEventListener('submit', busy);
   $$('[data-readall]').forEach(f => f.addEventListener('submit', () => {
+    const box = f.querySelector('input[type=checkbox][name=repeats]');
+    f.querySelector('[data-off]').disabled = box.checked;
     const n = f.querySelector('select').value;
     $('#loading .box b').textContent = 'Collecting up to ' + n + ' pages…';
     busy();
